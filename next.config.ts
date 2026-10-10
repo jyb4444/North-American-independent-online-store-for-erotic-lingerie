@@ -12,6 +12,9 @@ const CSP = [
 ].join('; ');
 
 const nextConfig: NextConfig = {
+  // E2E builds use a separate directory so they never clobber the dev/prod `.next`.
+  distDir: process.env.NEXT_DIST_DIR || '.next',
+
   images: {
     remotePatterns: [
       { hostname: 'placehold.co' },
