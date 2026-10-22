@@ -37,7 +37,8 @@ test('a return can be requested, viewed and cancelled', async ({ page }) => {
   await page.getByRole('button', { name: 'Select E2E Satin Robe' }).click();
   await page.locator('select').filter({ has: page.locator('option', { hasText: 'Quality issue' }) }).selectOption({ label: 'Size or fit' });
   await page.getByRole('button', { name: 'Submit Request' }).click();
-  await expect(page.getByText(/Request RMA-\d{8}-[0-9A-F]{6} submitted\./)).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Return Started' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'View Latest Request' })).toBeVisible();
 
   const { data: request } = await admin()
     .from('return_requests')

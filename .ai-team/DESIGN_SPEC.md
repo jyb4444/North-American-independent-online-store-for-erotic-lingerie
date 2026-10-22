@@ -3,6 +3,14 @@
 Date: 2026-10-22  
 Implementation posture: extend the existing components and monochrome brand system. Do not rebuild the storefront or rename legacy color tokens in this round.
 
+## Current-run disposition
+
+This document is a preserved specification from the prior storefront-improvement run. The current `.ai-team/TASK.md` authorizes only test-suite remediation, explicitly forbids new UX work, and says not to re-audit the project.
+
+- **THIS ROUND design changes: none.** Do not implement S-01 through S-03, UX-001 through UX-003, or N-01 through N-04 as part of B-101–B-106.
+- The developer may consult current behavior descriptions only to avoid regressing intended semantics while repairing tests. This does not authorize adjacent styling, component, content, navigation, or feature changes.
+- All specifications below are deferred until a later task authorizes UX work. They must be checked against the then-current code before implementation.
+
 ## Standardized design tokens
 
 Define semantic aliases in `src/app/globals.css` while retaining existing Tailwind token names for compatibility.
@@ -86,7 +94,7 @@ Define semantic aliases in `src/app/globals.css` while retaining existing Tailwi
 - Success uses `role="status"`, `aria-live="polite"`, `#166534` text, and `#F0FDF4` surface. Do not rely on color alone; include a check icon/text.
 - Preserve user input on failure. On validation failure focus the first invalid control; on server failure focus the alert container (`tabIndex={-1}`).
 
-## THIS ROUND candidate fixes
+## Deferred prior-run candidate fixes — not this round
 
 ### UX-001 — Accessible overlays and controls
 

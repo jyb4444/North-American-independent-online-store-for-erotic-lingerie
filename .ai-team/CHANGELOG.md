@@ -79,3 +79,25 @@
 ### Skipped
 
 - No remaining concrete production fix was intentionally skipped. Runtime browser and migration execution remain constrained by sandbox process/socket permissions; their suites compile and are discoverable.
+
+## 2026-10-22 — Local-suite remediation
+
+- **B-101** — `src/components/layout/Header.tsx`: restored the signed-in user's display name to the account-menu button's accessible name while retaining its menu purpose, `aria-expanded`, and `aria-controls`; sign-out and bag clearing are unchanged.
+- **B-102** — `src/app/api/shopify/cart/route.ts`: direct cart lines now validate every merchandise ID and 1–99 quantity before Shopify resolution. Malformed client input returns 400 without cart creation; 422 remains reserved for syntactically valid but unavailable commerce state.
+- **B-103** — `tests/e2e/fixtures.ts`, `tests/e2e/remediation.spec.ts`: made Search matching exact, scoped newsletter and bag alerts to their owning regions, located decorative empty-alt thumbnails structurally, and added a test-local allowlist for exactly the intentional newsletter 500 response/console error. Unrelated console errors, page errors, and local 5xx responses still fail tests.
+- **B-104** — `tests/e2e/remediation.spec.ts`: corrected the desktop unavailable-variant assertion to expect its one visible disabled CTA. The application was not changed because the second CTA is intentionally `md:hidden` for the existing mobile sticky action, which remains covered by the mobile suite.
+- **B-105** — `tests/e2e/shopping.spec.ts`: updated legacy shopping tests to drive the labelled native sort select, assert the disabled `Choose options` CTA, and open/close the named `Size Guide` dialog directly.
+- **B-106** — `tests/e2e/orders.spec.ts`: the successful return test now waits for the durable post-refresh `Return Started` panel and request link before preserving its database, navigation, and cancellation checks.
+
+### Verification
+
+- `npm run lint`: pass.
+- `npx tsc --noEmit`: pass.
+- `npm run test:unit`: pass, 14/14.
+- `VERCEL_ENV=preview npx next build --webpack`: pass, including all 46 static pages.
+- `npm run build`: blocked by the sandbox when Turbopack/PostCSS attempts to bind an internal port (`Operation not permitted`); the documented webpack build path above passes.
+- Playwright execution was not run, per the run constraint that E2E cannot execute in this sandbox. The owner should rerun `tests/api/gift-card.spec.ts`, `tests/e2e/account.spec.ts`, `tests/e2e/remediation.spec.ts`, `tests/e2e/shopping.spec.ts`, and `tests/e2e/orders.spec.ts` locally, then the full suite.
+
+### Skipped
+
+- No THIS ROUND item was skipped. Only local browser execution remains for the owner environment.

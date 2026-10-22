@@ -34,13 +34,11 @@ test('collection sorting by price puts the cheapest / most expensive product fir
   const byPrice = MOCK_PRODUCTS
     .filter((product) => isPublicProductHandle(product.handle))
     .sort((a, b) => a.price - b.price);
-  const sort = page.getByRole('button', { name: 'Featured', exact: true });
+  const sort = page.getByLabel('Sort products');
 
-  await sort.click();
-  await page.getByRole('option', { name: 'Price: Low to High' }).click();
+  await sort.selectOption('price-asc');
   await expect.poll(firstProduct).toBe(`/products/${byPrice[0].handle}`);
-  await page.getByRole('button', { name: 'Price: Low to High', exact: true }).click();
-  await page.getByRole('option', { name: 'Price: High to Low' }).click();
+  await sort.selectOption('price-desc');
   await expect.poll(firstProduct).toBe(`/products/${byPrice.at(-1)!.handle}`);
 });
 
@@ -72,14 +70,16 @@ test('search with no matches shows an empty state and Escape closes it', async (
 
 test('product page requires a size and colour before adding to bag', async ({ page }) => {
   await page.goto(`/products/${PRODUCT.handle}`);
-  await expect(page.locator('main').getByRole('button', { name: 'Select Size & Color' })).toBeDisabled();
+  await expect(page.locator('main').getByRole('button', { name: 'Choose options', exact: true })).toBeDisabled();
 });
 
 test('size guide opens and closes', async ({ page }) => {
   await page.goto(`/products/${PRODUCT.handle}`);
   await page.locator('main').getByRole('button', { name: 'Size Guide' }).click();
-  await expect(page.getByRole('dialog').or(page.getByText(/bust|waist|hip/i).first())).toBeVisible();
+  const sizeGuide = page.getByRole('dialog', { name: 'Size Guide' });
+  await expect(sizeGuide).toBeVisible();
   await page.keyboard.press('Escape');
+  await expect(sizeGuide).toBeHidden();
 });
 
 test('adding to bag opens the bag with the right item, quantity and subtotal', async ({ page }) => {

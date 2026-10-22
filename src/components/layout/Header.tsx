@@ -134,7 +134,7 @@ export default function Header() {
           {user && (
             <div ref={userMenuRef} className="relative">
               <button onClick={() => setUserMenuOpen((v) => !v)}
-                aria-label="Account menu" aria-expanded={userMenuOpen} aria-controls="account-menu"
+                aria-label={`${displayName} account menu`} aria-expanded={userMenuOpen} aria-controls="account-menu"
                 className="flex items-center gap-2 text-ivory-muted transition hover:text-gold-400">
                 {avatarUrl ? (
                   <Image src={avatarUrl} alt={displayName} width={26} height={26}

@@ -1,111 +1,97 @@
 # Project Map
 
-Audit date: 2026-10-22  
-Authority: `.ai-team/TASK.md`  
-Project posture: improve the existing storefront; do not rebuild it.
+PM remediation audit: 2026-10-22
+
+Authority: `.ai-team/TASK.md`
+
+Project posture: improve the existing storefront; do not rebuild it. This run is only for making the local test suite green.
+
+## Current run
+
+The previous AI-team run implemented its storefront backlog and added remediation coverage. The owner then ran the full Playwright suite locally. `.ai-team/LOCAL_TEST_RESULTS.txt` is the evidence source for this run; its final summary is **222 passed, 12 failed, 4 skipped**, despite `.ai-team/TASK.md` summarizing **223 passed, 11 failed**. Eleven failures match the owner's named categories. The twelfth is a successful return request whose transient form-local success message is unmounted by `router.refresh()` before the test observes it; the resulting page already displays the durable RMA state.
+
+No broad functionality, SEO, compliance, or UX re-audit is authorized. The second PM pass reviewed `.ai-team/UX_AUDIT.md` and `.ai-team/DESIGN_SPEC.md`; both explicitly preserve prior-run recommendations as deferred and authorize no new UX work. Their current-behavior guidance is used only to keep B-101–B-106 from regressing intentional accessible UI.
 
 ## Product and stack
 
-Self Love is an English-language intimate-apparel storefront. The application is a Next.js 16.2.7 App Router project using React 19.2.4 and TypeScript 5.9.3. Tailwind CSS 4 supplies utility styling; Framer Motion and Embla power motion/carousels; Lucide supplies icons. Product and checkout data come from Shopify Storefront/Admin APIs, customer/auth/operational data come from Supabase, the browser cart uses Zustand persistence, transactional email uses Resend, analytics use PostHog, and AI previews optionally use Hugging Face.
+Self Love is an English-language intimate-apparel storefront built with Next.js 16.2.7 App Router, React 19.2.4, TypeScript 5.9.3, and Tailwind CSS 4. Framer Motion and Embla provide motion/carousels; Lucide provides icons. Shopify supplies catalog, cart/checkout, and gift-card behavior. Supabase supplies authentication and operational customer data. The client bag is persisted with Zustand. Resend, PostHog, and optional Hugging Face integration support email, analytics, and fit previews.
 
-The installed Next.js 16 documentation was checked for App Router metadata, special metadata files, images, Server/Client Components, and Route Handlers. Dynamic `params` are correctly treated as promises in current dynamic routes.
+The repository-level `AGENTS.md` warns that this Next.js version has breaking changes. Any application-code change must be checked against the relevant installed guide under `node_modules/next/dist/docs/`; PM did not edit application code.
 
 ## Run, build, and test
 
-| Purpose | Command | Notes |
+| Purpose | Command | Current evidence |
 |---|---|---|
-| Local development | `npm run dev` | README default is `http://localhost:3000`; E2E uses port 3100. |
-| Production build | `npm run build` | Runs `next build`. Requires production configuration; do not change `.env*` in this improvement round. |
-| Production preview | `npm run start` | Run after a successful build. |
-| Lint | `npm run lint` | ESLint 9 / Next.js 16 config. Passed in this audit. |
-| Unit tests | `npm run test:unit` | Node test runner via `tsx`; 8/8 passed in this audit. |
-| Full E2E/API | `npm run test:e2e` | Playwright; requires Docker and local Supabase. It builds into `.next-e2e`, starts the app at 3100, and uses a local Shopify mock. |
-| API-only | `npm run test:api` | Same Playwright/local-service prerequisites. |
-| Security | `npm run test:security` | Security suite; strict form is `npm run test:security:strict`. |
+| Development | `npm run dev` | README default is `http://localhost:3000`; Playwright uses 3100. |
+| Lint | `npm run lint` | PASS in this PM pass. |
+| Type-check | `npx tsc --noEmit` | PASS in this PM pass. |
+| Unit tests | `npm run test:unit` | PASS, 14/14 in this PM pass. |
+| Production build | `npm run build` | Not run by PM; required after implementation. |
+| Full E2E/API | `npm run test:e2e` | Cannot run in the sandbox per owner. Latest local result: 222 passed, 12 failed, 4 skipped. |
+| API-only | `npm run test:api` | Uses the Playwright/local-service harness. |
+| Security | `npm run test:security` | Strict form: `npm run test:security:strict`. |
 | Migration verification | `npm run test:migrations` | Python verifier against isolated local database states. |
 
-Full build and Playwright were not run during this PM audit because the role is limited to non-mutating/read-only checks and Playwright performs a build, writes reports/outbox data, and resets local test data. See `tests/README.md` before running it. Never run Supabase reset commands without `--local`; this working copy is linked to a remote project.
+The owner should rerun these exact files locally after remediation:
+
+- `tests/api/gift-card.spec.ts`
+- `tests/e2e/account.spec.ts`
+- `tests/e2e/remediation.spec.ts`
+- `tests/e2e/shopping.spec.ts`
+- `tests/e2e/orders.spec.ts` (recorded twelfth failure)
+
+Then rerun the full `npm run test:e2e` suite to catch cross-file regressions.
 
 ## Route map and primary flows
 
 ### Public shopping
 
-- `/`: home hero, new arrivals, best sellers, recently viewed; server page in `src/app/page.tsx`, hero in `src/components/ui/HeroCarousel.tsx`.
-- `/collections/[handle]`: collection metadata/JSON-LD and catalog fetch in `src/app/(shop)/collections/[handle]/page.tsx`; sorting and quick view in `CollectionPageClient.tsx`.
-- `/products/[handle]`: live product, reviews, related products, Product and Breadcrumb JSON-LD in `src/app/(shop)/products/[handle]/page.tsx`; selection/add-to-bag/fit UI in `ProductPageClient.tsx`.
-- `/sale`: products with a valid compare-at price, in `src/app/sale/page.tsx`.
-- Search is a header/bottom-nav modal rather than a URL route: `src/components/ui/SearchModal.tsx`, backed by `/api/catalog` and `src/hooks/useCatalog.ts`.
-- `/pages/gift-card`: Shopify gift-card product and direct hosted checkout.
+- `/`: home hero, new arrivals, best sellers, recently viewed (`src/app/page.tsx`).
+- `/collections/[handle]`: catalog filtering, native labelled sorting, cards, quick view (`src/app/(shop)/collections/[handle]/**`).
+- `/products/[handle]`: live product data, gallery, variant selection, fit guidance, add-to-bag, reviews, related products (`src/app/(shop)/products/[handle]/**`).
+- `/sale`: products with a valid compare-at price (`src/app/sale/page.tsx`).
+- Search is a header/bottom-nav dialog backed by `/api/catalog` (`src/components/ui/SearchModal.tsx`).
+- `/pages/gift-card`: Shopify gift-card checkout.
 
 ### Bag and checkout
 
-1. `VariantSelector.tsx`, `QuickViewModal.tsx`, or a bag recommendation chooses a variant.
-2. `src/store/cart.ts` persists cart lines in local storage; `CartSyncProvider.tsx` merges/saves signed-in carts to Supabase.
-3. `CartDrawer.tsx` shows quantities, subtotal, wishlist actions, recommendations, gift card verification, and checkout errors.
-4. `POST /api/shopify/cart` resolves local lines to Shopify variant GIDs and calls `createShopifyCart()` in `src/lib/shopify/cart.ts`.
-5. The browser redirects to Shopify's `checkoutUrl`. A pending cart ID is retained and checked by `/api/shopify/cart/status` when the shopper returns.
+1. PDP or Quick View resolves an in-stock variant.
+2. `src/store/cart.ts` persists bag lines; `CartSyncProvider.tsx` syncs signed-in carts.
+3. `CartDrawer.tsx` validates quantities and submits to `POST /api/shopify/cart`.
+4. The route validates lines/items and calls Shopify cart creation (`src/app/api/shopify/cart/route.ts`, `src/lib/shopify/cart.ts`).
+5. The shopper is redirected to Shopify's checkout URL.
 
 ### Account and post-purchase
 
-- `/login`, `/account/**`, `/orders/**`, and `/returns/**` use Supabase auth/data. `src/proxy.ts` refreshes auth and protects account/order/return prefixes.
-- Order history/detail: `src/components/orders/OrderHistoryClient.tsx` and `src/app/(account)/orders/**`.
-- Returns: public policy at `/pages/returns`; authenticated workflow at `/returns` and `/returns/[id]`; API logic under `src/app/api/returns/**` and policy helpers in `src/lib/returns.ts`.
-- Tracking: `/track` and `/track/[token]`, UI in `src/components/logistics/TrackingLookup.tsx`, API in `/api/logistics/track`.
-- Wishlist, addresses, profile, fit profile, and membership live under `/account/**`.
+- `/login`, `/account/**`, `/orders/**`, and `/returns/**` use Supabase auth and data; `src/proxy.ts` protects private prefixes.
+- The global signed-in account menu is in `src/components/layout/Header.tsx`.
+- Order detail and return creation are in `src/app/(account)/orders/[id]/page.tsx` and `src/components/returns/ReturnRequestForm.tsx`.
+- Tracking is exposed through `/track` and `/track/[token]`.
 
-### Help, trust, and compliance surfaces
+## Test architecture and failure clusters
 
-- Size guide: `/pages/size-guide` plus `SizeGuideModal.tsx` beside the PDP size selector.
-- Return policy: `/pages/returns`; privacy: `/pages/privacy`; terms: `/pages/terms`; contact: `/pages/contact`; FAQ: `/pages/faq`.
-- Age gate: `src/components/layout/AgeGate.tsx`, mounted server-side from the root layout and remembered for 30 days.
-- Privacy/trust messaging: `src/components/ui/PrivacyTrustBar.tsx`, the bag footer, and help pages.
-- Shipping/fulfillment: `/pages/shipping` currently contradicts the active checkout flow and is a this-round backlog item.
-
-## Key logic locations
-
-| Concern | Primary files |
-|---|---|
-| Catalog source and normalization | `src/lib/products.ts`, `src/lib/shopify/queries.ts`, `src/lib/shopify/client.ts`, `src/mock/products.ts`, `src/mock/collections.ts` |
-| Catalog visibility | `src/lib/catalog-visibility.ts` |
-| Product page / variants | `src/app/(shop)/products/[handle]/**`, `src/components/product/VariantSelector.tsx`, `ProductGallery.tsx`, `FitAdvisor.tsx` |
-| Collections / sale | `src/app/(shop)/collections/[handle]/**`, `src/app/sale/page.tsx` |
-| Cart state / UI | `src/store/cart.ts`, `src/components/cart/CartDrawer.tsx`, `CartSyncProvider.tsx` |
-| Checkout / gift cards | `src/app/api/shopify/cart/**`, `src/lib/shopify/cart.ts`, `src/app/api/shopify/gift-card/route.ts`, `src/lib/shopify/gift-card.ts` |
-| Search | `src/components/ui/SearchModal.tsx`, `src/hooks/useCatalog.ts`, `src/app/api/catalog/route.ts` |
-| Auth / account | `src/proxy.ts`, `src/lib/supabase/**`, `src/app/(account)/**` |
-| Orders / returns / logistics | `src/app/(account)/orders/**`, `src/app/(account)/returns/**`, `src/lib/returns.ts`, `src/lib/logistics.ts` |
-| SEO | `src/lib/seo.ts`, `src/app/layout.tsx`, `src/app/sitemap.ts`, `src/app/robots.ts`, `src/components/seo/JsonLd.tsx` |
-| Tests | `tests/e2e/**`, `tests/api/**`, `tests/unit/**`, `tests/migrations/verify.py`, `playwright.config.ts` |
-
-## SEO baseline
-
-- Strong existing baseline: `metadataBase`, title template, descriptions, canonicals on public pages, Open Graph/Twitter metadata, generated OG image, one visible `h1` on audited public pages, Product/Breadcrumb/Organization/WebSite/ItemList JSON-LD, dynamic product/collection sitemap entries, robots exclusions for private routes, and `noindex` on account/tracking segments.
-- Product galleries use Shopify alt text when present, but listing/search cards discard it and fall back to the title.
-- A non-Vercel production deployment can silently emit `localhost:3100` canonicals and sitemap URLs because production URL validation only checks `VERCEL_ENV`.
-- The home page reads the complete catalog three times per request path and is forced dynamic; this is retained as a future performance/SEO item.
+- `tests/e2e/fixtures.ts` installs popup suppression and fails tests on unexpected console errors, page errors, and local 5xx responses. Expected errors must be narrowly declared; disabling page-issue checks for a whole test would weaken coverage.
+- `tests/e2e/remediation.spec.ts` was added in the prior run but had not been executed locally. Four failures are locator/fixture mistakes: exact Search naming, framework route-announcer alert collisions, decorative `alt=""` images having no image role, and one intentional newsletter 500.
+- `tests/e2e/shopping.spec.ts` still targets the pre-change custom sort menu, old PDP CTA copy, and an ambiguous Size Guide locator.
+- `tests/e2e/account.spec.ts` exposes a real accessible-name regression introduced by `aria-label="Account menu"`.
+- `tests/api/gift-card.spec.ts` exposes inconsistent 400/422 validation between `lines` and `items` cart payloads.
+- `tests/e2e/orders.spec.ts` waits for transient UI even though the successful refresh replaces it with durable RMA UI.
 
 ## Fragile areas and constraints
 
-- `ProductVariant.size` is currently a closed apparel-size union. Shopify values such as `34B`, `1X`, or numeric sizes collapse to `Free Size`, which can merge distinct purchasable variants.
-- Product-level `price` is Shopify's minimum variant price, while the selected variant also has its own price/currency. Add-to-bag currently stores the minimum product price rather than the selected price.
-- Several flows assume `product.images[0]` always exists. Shopify permits products without images.
-- Production deliberately does not fall back to mock catalog data if Shopify fails. Development/E2E may use mocks.
-- Root layout mounts many client-side global systems (auth-aware header, cart sync, analytics, age gate, two promotions), so missing public Supabase values affect every route.
-- Production SEO depends on `NEXT_PUBLIC_SITE_URL`; production catalog/checkout depends on Shopify variables; authenticated and operational flows depend on Supabase variables/service role; referral rewards also depend on Shopify Admin scopes and Upstash/cron configuration.
-- Security headers are centralized in `next.config.ts`. Do not alter provider setup, API keys, `.env*`, product data/prices, or deployment configuration in this round.
-- The working tree was clean at first-audit start. Both PM audit passes write only `.ai-team/PROJECT_MAP.md` and `.ai-team/BACKLOG.md`; the UX agent owns `.ai-team/UX_AUDIT.md` and `.ai-team/DESIGN_SPEC.md`.
+- Do not weaken, skip, or delete tests merely to get green output.
+- The signed-in header control needs both descriptive menu semantics and the user's name in its accessible name.
+- Direct cart lines are client input. Validate all entries before filtering or Shopify cart creation; malformed quantities are 400, while valid-but-unresolvable commerce state is 422.
+- `#__next-route-announcer__` legitimately has `role="alert"`; app-error assertions must be scoped to their owning region/dialog.
+- Decorative images with `alt=""` are deliberately absent from the accessibility tree and must be located structurally in tests.
+- Responsive PDP rendering intentionally has one normal desktop CTA and a `md:hidden` sticky mobile CTA. Default-desktop tests should not demand both.
+- `router.refresh()` may replace the client return form once the server observes the new request. Durable rendered RMA state is a more reliable completion signal than the form's transient local message.
+- Do not change promotions, prices, shipping/return/privacy policy text, provider setup, environment files, or unrelated application behavior in this run.
 
-## UX baseline and implementation guardrails
+## Baseline verification
 
-- The existing restrained monochrome UI is intentional. Retain the current `wine`/`gold`/`ivory` Tailwind names for compatibility; `.ai-team/DESIGN_SPEC.md` defines semantic aliases and exact interaction states without a brand reset.
-- Existing reusable patterns (`ProductCard`, `VariantSelector`, `PrivacyTrustBar`, Search/Quick View/Size Guide/Cart overlays) should be extended, not duplicated.
-- Highest-risk UX gaps are incomplete dialog/focus behavior, ambiguous variant status, undersized controls, collection discovery without fit filters, and collisions among mobile fixed surfaces.
-- The selected UX work is UX-001 through UX-003. Gallery inspection, mobile-nav restructuring, account navigation, hero controls, and bag hierarchy remain documented for a later run.
-- Test responsive behavior at 320, 375, 768, 1024, and 1440 CSS pixels, plus keyboard, screen-reader semantics, reduced motion, and touch targets. Commerce correctness remains the release gate.
-
-## Audit verification
-
-- `npm run lint`: PASS (2026-10-22).
-- `npm run test:unit`: PASS, 8 tests / 8 passed (2026-10-22).
-- Production build: not run in this read-only audit.
-- Playwright/API/security/migration suites: not run in this read-only audit; local Docker/Supabase prerequisites apply.
+- `npm run lint`: PASS.
+- `npx tsc --noEmit`: PASS.
+- `npm run test:unit`: PASS, 14/14.
+- Build: deferred to developer/review after implementation.
+- Playwright: not rerun in the sandbox by owner instruction; latest committed local output remains 222 passed / 12 failed / 4 skipped.

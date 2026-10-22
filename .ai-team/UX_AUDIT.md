@@ -4,6 +4,15 @@ Audit date: 2026-10-22
 Scope: improve the existing Self Love storefront; no brand reset or application rebuild.  
 Inputs: `.ai-team/TASK.md`, `.ai-team/PROJECT_MAP.md`, `.ai-team/BACKLOG.md`, and the current pages/components/styles.
 
+## Current-run disposition
+
+`.ai-team/TASK.md` is authoritative and limits this run to repairing the recorded local test failures. It explicitly says **no new UX work** and **do not re-audit the project**. Accordingly:
+
+- **THIS ROUND UX recommendations: none.** The six authorized items are B-101 through B-106 in `.ai-team/BACKLOG.md`; they are test/remediation correctness work, not a UX expansion.
+- The audit below is preserved from the prior storefront-improvement run as deferred evidence. It must not be merged into the current THIS ROUND list or used to broaden application changes.
+- Current remediation should preserve the intended accessible UI already represented by the failing tests: a user-identifiable account-menu name, native labelled collection sorting, `Choose options` for incomplete PDP selection, a named Size Guide dialog, decorative empty-alt thumbnails, and one desktop CTA plus a mobile-only sticky CTA.
+- Reassess the findings below only after `.ai-team/TASK.md` authorizes UX work in a later run; verify each item against the then-current implementation before scheduling it.
+
 ## Current design summary
 
 ### Visual language already in use
@@ -192,12 +201,12 @@ Reusable patterns already present include `ProductCard`, `ProductCarousel`, `Var
 - The visible swatch/icon can remain small inside a 44px button.
 - Add safe-area padding to fixed mobile navigation and the PDP sticky purchase bar.
 
-## Recommended UX items for PM merge
+## Deferred prior-run recommendations — do not merge this round
 
-The following are the highest-value UX additions that fit the three open THIS ROUND slots. Existing PM items B-001/B-002/B-003/B-004/B-006/F-001 already cover the core purchase correctness issues described above.
+The following were the highest-value additions in the prior storefront-improvement audit. They are **not authorized in the current test-remediation run**. References to prior IDs such as B-001/B-002/B-003/B-004/B-006/F-001 are historical and do not refer to the current B-101–B-106 backlog.
 
 1. **UX-001 — Accessible overlay and focus foundation — P0:** shared dialog behavior plus visible global focus states for Search, Quick View, Size Guide, Cart Drawer, and icon controls.
 2. **UX-002 — Make PDP option state and decision-point trust explicit — P1:** fieldset/radio semantics, named color swatches, precise incomplete/unavailable status, synchronized mobile CTA, and verified trust links below Add to Bag. Implement alongside B-001/B-002/B-003/F-001.
 3. **UX-003 — Add fit-first collection filtering — P1:** size/color/in-stock/price filters, active chips, mobile filter drawer, and persistent card availability summary.
 
-Defer the larger gallery lightbox/swipe enhancement, shared account navigation, hero motion controls, and mobile-nav restructuring if the round remains capped; retain them as next-run work.
+The larger gallery lightbox/swipe enhancement, shared account navigation, hero motion controls, and mobile-nav restructuring also remain deferred. A future PM should revalidate scope and code evidence before promoting any of these ideas.

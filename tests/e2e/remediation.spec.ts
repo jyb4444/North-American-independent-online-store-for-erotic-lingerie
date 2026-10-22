@@ -25,7 +25,7 @@ async function expectTabWrap(dialog: Locator) {
 test('search, size guide, quick view, and bag trap focus, close from their backdrops, and restore focus', async ({ page }) => {
   await page.goto('/');
 
-  const searchTrigger = page.getByRole('banner').getByRole('button', { name: 'Search' });
+  const searchTrigger = page.getByRole('banner').getByRole('button', { name: 'Search', exact: true });
   await searchTrigger.click();
   const search = page.getByRole('dialog', { name: 'Search' });
   await expect(search.getByRole('textbox')).toBeFocused();
@@ -67,7 +67,7 @@ test('search, size guide, quick view, and bag trap focus, close from their backd
 test('reduced motion makes overlay backdrop and panel animations immediate', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/');
-  await page.getByRole('banner').getByRole('button', { name: 'Search' }).click();
+  await page.getByRole('banner').getByRole('button', { name: 'Search', exact: true }).click();
   const search = page.getByRole('dialog', { name: 'Search' });
   await expect(search).toBeVisible();
   const durations = await search.evaluate((dialog) => [
@@ -103,22 +103,30 @@ test('desktop collection combines in-stock merchant size and color, announces re
   await expect(announcedCount).not.toHaveText('0 products');
 });
 
-test('newsletter keeps the address on failure and succeeds on retry', async ({ page }) => {
-  let attempt = 0;
-  await page.route('**/api/newsletter', (route) => {
-    attempt += 1;
-    return route.fulfill(attempt === 1
-      ? { status: 500, json: { error: 'Please try again.' } }
-      : { status: 200, json: { ok: true } });
+test.describe('newsletter retry', () => {
+  test.use({
+    expectedConsoleErrors: [/500 \(Internal Server Error\).*\/api\/newsletter/],
+    expectedServerErrors: [/500 POST .*\/api\/newsletter$/],
   });
-  await page.goto('/');
-  const email = page.getByPlaceholder('your@email.com').last();
-  await email.fill('shopper@example.com');
-  await page.getByRole('button', { name: 'Join' }).click();
-  await expect(page.getByRole('alert')).toHaveText('Please try again.');
-  await expect(email).toHaveValue('shopper@example.com');
-  await page.getByRole('button', { name: 'Join' }).click();
-  await expect(page.getByRole('status')).toContainText('Welcome to Self Love');
+
+  test('newsletter keeps the address on failure and succeeds on retry', async ({ page }) => {
+    let attempt = 0;
+    await page.route('**/api/newsletter', (route) => {
+      attempt += 1;
+      return route.fulfill(attempt === 1
+        ? { status: 500, json: { error: 'Please try again.' } }
+        : { status: 200, json: { ok: true } });
+    });
+    await page.goto('/');
+    const footer = page.getByRole('contentinfo');
+    const email = footer.getByPlaceholder('your@email.com');
+    await email.fill('shopper@example.com');
+    await footer.getByRole('button', { name: 'Join' }).click();
+    await expect(footer.getByRole('alert')).toHaveText('Please try again.');
+    await expect(email).toHaveValue('shopper@example.com');
+    await footer.getByRole('button', { name: 'Join' }).click();
+    await expect(footer.getByRole('status')).toContainText('Welcome to Self Love');
+  });
 });
 
 test('size-first unavailable PDP and Quick View combinations stay disabled and fit guidance only selects a size', async ({ page }) => {
@@ -129,9 +137,8 @@ test('size-first unavailable PDP and Quick View combinations stay disabled and f
   await expect(main.getByRole('button', { name: 'White', exact: true })).toBeDisabled();
   await expect(main.getByText('XL selected. Choose a color.')).toBeVisible();
   const pdpCtas = main.getByRole('button', { name: 'Choose options', exact: true });
-  await expect(pdpCtas).toHaveCount(2);
-  await expect(pdpCtas.first()).toBeDisabled();
-  await expect(pdpCtas.last()).toBeDisabled();
+  await expect(pdpCtas).toHaveCount(1);
+  await expect(pdpCtas).toBeDisabled();
 
   await main.getByRole('button', { name: /Fit Advisor/ }).click();
   await page.getByRole('button', { name: /Continue/ }).click();
@@ -192,7 +199,7 @@ test('invalid persisted quantity is focused and blocks checkout without a reques
   const bag = page.getByRole('dialog', { name: 'Shopping bag' });
   await expect(bag.getByRole('img', { name: 'Over-limit item' })).toHaveAttribute('src', /logo/);
   await page.getByRole('button', { name: 'Continue to secure checkout' }).click();
-  const error = page.getByRole('alert');
+  const error = bag.getByRole('alert');
   await expect(error).toContainText('Correct the quantity for Over-limit item before checkout (maximum 3)');
   await expect(error).toBeFocused();
   expect(checkoutRequests).toBe(0);
@@ -236,7 +243,7 @@ test('search renders authored and fallback alt text while empty images use the l
     { ...MOCK_PRODUCTS[1], id: 'authored-alt', title: 'Authored Alt Style', imageAltTexts: ['Merchant-authored lace detail'] },
   ] } }));
   await page.goto('/');
-  await page.getByRole('banner').getByRole('button', { name: 'Search' }).click();
+  await page.getByRole('banner').getByRole('button', { name: 'Search', exact: true }).click();
   const search = page.getByRole('dialog', { name: 'Search' });
   await search.getByRole('textbox').fill('Empty Image');
   const result = search.getByRole('link', { name: /Empty Image Style/ });
@@ -252,5 +259,5 @@ test('PDP repeated thumbnails are decorative because their buttons provide the a
   await page.goto(`/products/${product.handle}`);
   const thumbnails = page.locator('main button[aria-label^="Show "]').filter({ has: page.locator('img') });
   await expect(thumbnails).toHaveCount(product.images.length);
-  for (const thumbnail of await thumbnails.all()) await expect(thumbnail.getByRole('img')).toHaveAttribute('alt', '');
+  for (const thumbnail of await thumbnails.all()) await expect(thumbnail.locator('img')).toHaveAttribute('alt', '');
 });

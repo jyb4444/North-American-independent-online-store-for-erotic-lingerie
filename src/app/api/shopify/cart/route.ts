@@ -44,12 +44,19 @@ export async function POST(req: NextRequest) {
 
   // Only merchandise + quantity are taken from the client; line attributes are server-controlled.
   const submittedLines = Array.isArray(body.lines) ? body.lines : [];
-  const validLines: CartLine[] = submittedLines
-    .map((line: { merchandiseId?: unknown; quantity?: unknown }) => ({
-      merchandiseId: typeof line?.merchandiseId === 'string' ? line.merchandiseId : '',
-      quantity: toQuantity(line?.quantity) ?? 0,
-    }))
-    .filter((line) => isShopifyVariantGid(line.merchandiseId) && line.quantity > 0);
+  if (submittedLines.some((value) => {
+    if (!value || typeof value !== 'object') return true;
+    const line = value as { merchandiseId?: unknown; quantity?: unknown };
+    return typeof line.merchandiseId !== 'string'
+      || !isShopifyVariantGid(line.merchandiseId)
+      || toQuantity(line.quantity) === null;
+  })) {
+    return NextResponse.json({ error: 'Invalid cart line.' }, { status: 400 });
+  }
+  const validLines: CartLine[] = submittedLines.map((value) => {
+    const line = value as { merchandiseId: string; quantity: unknown };
+    return { merchandiseId: line.merchandiseId, quantity: toQuantity(line.quantity)! };
+  });
   const items = (Array.isArray(body.items) ? body.items : []) as CartItem[];
   if (items.some((item) => toQuantity(item?.quantity) === null)) {
     return NextResponse.json({ error: 'Invalid item quantity.' }, { status: 400 });
@@ -62,8 +69,7 @@ export async function POST(req: NextRequest) {
 
   try {
     const resolvedLines = (await Promise.all(items.map(resolveItemToLine))).filter((line): line is CartLine => !!line);
-    if ((items.length > 0 && resolvedLines.length !== items.length)
-      || (items.length === 0 && validLines.length !== submittedLines.length)) {
+    if (items.length > 0 && resolvedLines.length !== items.length) {
       return NextResponse.json(
         { error: 'One or more bag items are unavailable. Remove or re-add the affected item before checkout.' },
         { status: 422 }

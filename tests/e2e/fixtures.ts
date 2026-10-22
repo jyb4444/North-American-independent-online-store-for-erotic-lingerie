@@ -23,6 +23,8 @@ type Fixtures = {
   failOnPageIssues: boolean;
   /** Console errors a test expects (e.g. the 400 from a deliberately wrong password). */
   expectedConsoleErrors: RegExp[];
+  /** Local 5xx responses a test deliberately produces. */
+  expectedServerErrors: RegExp[];
   issues: PageIssues;
 };
 
@@ -30,12 +32,13 @@ export const test = base.extend<Fixtures>({
   quietPopups: [true, { option: true }],
   failOnPageIssues: [true, { option: true }],
   expectedConsoleErrors: [[], { option: true }],
+  expectedServerErrors: [[], { option: true }],
 
   issues: async ({}, provide) => {
     await provide({ consoleErrors: [], pageErrors: [], serverErrors: [] });
   },
 
-  page: async ({ page, quietPopups, failOnPageIssues, expectedConsoleErrors, issues }, provide, testInfo) => {
+  page: async ({ page, quietPopups, failOnPageIssues, expectedConsoleErrors, expectedServerErrors, issues }, provide, testInfo) => {
     if (quietPopups) {
       await page.context().addCookies([{ name: 'velour_age_verified', value: '1', url: SITE }]);
       await page.addInitScript(() => {
@@ -55,8 +58,10 @@ export const test = base.extend<Fixtures>({
     page.on('pageerror', (error) => issues.pageErrors.push(error.stack ?? error.message));
     page.on('response', (response) => {
       const url = response.url();
-      if (response.status() >= 500 && url.startsWith(SITE) && !isExternalImageNoise(url)) {
-        issues.serverErrors.push(`${response.status()} ${response.request().method()} ${url}`);
+      const details = `${response.status()} ${response.request().method()} ${url}`;
+      if (response.status() >= 500 && url.startsWith(SITE) && !isExternalImageNoise(url)
+        && !expectedServerErrors.some((pattern) => pattern.test(details))) {
+        issues.serverErrors.push(details);
       }
     });
 
