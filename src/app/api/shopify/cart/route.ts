@@ -22,8 +22,8 @@ async function resolveItemToLine(item: CartItem): Promise<CartLine | null> {
   const shopifyProduct = await getProductByHandle(mockProduct.handle);
   const variant = shopifyProduct?.variants.find((candidate) =>
     candidate.size === item.size && candidate.color.toLowerCase() === item.color.toLowerCase()
-  ) ?? shopifyProduct?.variants.find((candidate) => candidate.size === item.size)
-    ?? shopifyProduct?.variants[0];
+      && candidate.stock > 0
+  );
 
   const resolvedId = [variant?.shopifyVariantId, variant?.id].find(isShopifyVariantGid);
   return resolvedId ? { merchandiseId: resolvedId, quantity: item.quantity } : null;
@@ -43,7 +43,8 @@ export async function POST(req: NextRequest) {
   }
 
   // Only merchandise + quantity are taken from the client; line attributes are server-controlled.
-  const validLines: CartLine[] = (Array.isArray(body.lines) ? body.lines : [])
+  const submittedLines = Array.isArray(body.lines) ? body.lines : [];
+  const validLines: CartLine[] = submittedLines
     .map((line: { merchandiseId?: unknown; quantity?: unknown }) => ({
       merchandiseId: typeof line?.merchandiseId === 'string' ? line.merchandiseId : '',
       quantity: toQuantity(line?.quantity) ?? 0,
@@ -61,6 +62,13 @@ export async function POST(req: NextRequest) {
 
   try {
     const resolvedLines = (await Promise.all(items.map(resolveItemToLine))).filter((line): line is CartLine => !!line);
+    if ((items.length > 0 && resolvedLines.length !== items.length)
+      || (items.length === 0 && validLines.length !== submittedLines.length)) {
+      return NextResponse.json(
+        { error: 'One or more bag items are unavailable. Remove or re-add the affected item before checkout.' },
+        { status: 422 }
+      );
+    }
     const cartLines = resolvedLines.length > 0 ? resolvedLines : validLines;
 
     if (cartLines.length === 0) {

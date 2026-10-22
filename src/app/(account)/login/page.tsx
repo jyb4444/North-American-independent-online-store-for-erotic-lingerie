@@ -56,7 +56,6 @@ export default function LoginPage() {
           data: {
             first_name: firstName,
             last_name: lastName,
-            first_free_offer_reserved: new URLSearchParams(window.location.search).get('offer') === 'first-free',
             // Credited server-side in /auth/callback once the email is confirmed.
             ...(referralCode.trim() ? { referral_code: referralCode.trim().toUpperCase() } : {}),
           },

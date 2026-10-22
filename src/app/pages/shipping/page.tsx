@@ -1,3 +1,5 @@
+import Link from 'next/link';
+
 export default function ShippingPage() {
   return (
     <div className="mx-auto max-w-2xl px-4 py-16 sm:px-6">
@@ -7,23 +9,23 @@ export default function ShippingPage() {
 
       <div className="space-y-8 text-sm text-ivory-muted leading-relaxed">
         <section>
-          <h2 className="mb-3 font-serif text-xl font-light text-ivory">Ordering Status</h2>
-          <p>Checkout and fulfillment are still being prepared. Current shopping tools are for browsing, fit guidance, private wishlist, and saved AI looks.</p>
+          <h2 className="mb-3 font-serif text-xl font-light text-ivory">Secure checkout</h2>
+          <p>Your bag continues to Shopify&rsquo;s secure hosted checkout, where you can review the order before payment.</p>
         </section>
 
         <section>
-          <h2 className="mb-3 font-serif text-xl font-light text-ivory">What You Can Do Now</h2>
-          <p>Save styles privately, compare fit guidance, and keep AI previews on this browser when you choose to save them.</p>
+          <h2 className="mb-3 font-serif text-xl font-light text-ivory">Shipping costs and taxes</h2>
+          <p>Final shipping options, costs, and applicable taxes are shown at checkout before payment. Available options depend on the delivery address and current Shopify configuration.</p>
         </section>
 
         <section>
-          <h2 className="mb-3 font-serif text-xl font-light text-ivory">Privacy</h2>
-          <p>Your wishlist and fit guidance are private shopping tools. Fulfillment details will be published when checkout is ready.</p>
+          <h2 className="mb-3 font-serif text-xl font-light text-ivory">Returns and questions</h2>
+          <p>Review our <Link href="/pages/returns" className="underline">returns policy</Link> before ordering. For delivery questions not answered at checkout, <Link href="/pages/contact" className="underline">contact us</Link>.</p>
         </section>
 
         <section>
-          <h2 className="mb-3 font-serif text-xl font-light text-ivory">Updates</h2>
-          <p>Fulfillment regions, timing, and delivery options will be listed here before ordering is enabled.</p>
+          <h2 className="mb-3 font-serif text-xl font-light text-ivory">Order tracking</h2>
+          <p>After fulfillment begins, use the tracking details sent with your order or visit <Link href="/track" className="underline">Track Order</Link>.</p>
         </section>
       </div>
     </div>

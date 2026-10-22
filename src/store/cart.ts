@@ -44,16 +44,18 @@ export const useCartStore = create<CartState>()(
         set((state) => {
           const existing = state.items.find((i) => i.variantId === newItem.variantId);
           if (existing) {
+            const limit = Math.min(99, newItem.stock ?? existing.stock ?? 99);
             return {
               items: state.items.map((i) =>
                 i.variantId === newItem.variantId
-                  ? { ...i, quantity: i.quantity + newItem.quantity }
+                  ? { ...i, ...newItem, quantity: Math.min(limit, i.quantity + newItem.quantity) }
                   : i
               ),
               isOpen: true,
             };
           }
-          return { items: [...state.items, newItem], isOpen: true };
+          const limit = Math.min(99, newItem.stock ?? 99);
+          return { items: [...state.items, { ...newItem, quantity: Math.min(limit, Math.max(1, newItem.quantity)) }], isOpen: true };
         });
       },
 
@@ -68,7 +70,9 @@ export const useCartStore = create<CartState>()(
         }
         set((state) => ({
           items: state.items.map((i) =>
-            i.variantId === variantId ? { ...i, quantity } : i
+            i.variantId === variantId
+              ? { ...i, quantity: Math.min(Math.max(1, quantity), Math.min(99, i.stock ?? 99)) }
+              : i
           ),
         }));
       },

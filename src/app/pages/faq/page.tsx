@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import JsonLd from '@/components/seo/JsonLd';
 
-export const FAQS = [
+const FAQS = [
   {
     q: 'How do I choose the right size?',
     a: 'Use our Size Guide (available on each product page) to compare your measurements. If you are between sizes, we recommend sizing up for a more comfortable fit. Our Free Size items fit approximately XS–M.',

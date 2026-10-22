@@ -10,6 +10,10 @@ const sizes = [
 export default function SizeGuideContent() {
   return (
     <div className="space-y-6 text-sm text-ivory-muted">
+      <div>
+        <h3 className="font-serif text-lg text-ivory">General body measurement guide</h3>
+        <p className="mt-1 text-xs">Product labels and fit can vary. Use the size shown on the product and the model or fit notes where available.</p>
+      </div>
       <div className="grid grid-cols-3 gap-4 text-xs">
         {[
           { label: 'Bust', desc: 'Measure around the fullest part of your chest, keeping the tape horizontal.' },
@@ -57,7 +61,7 @@ export default function SizeGuideContent() {
         </table>
       </div>
       <p className="text-xs text-ivory-dim">
-        ✦ Between sizes? Size up for comfort. &nbsp; ✦ Free Size fits approximately XS–M.
+        Between sizes? Size up for comfort. Products using bra, numeric, or other merchant-specific labels are not converted by this general chart. <a href="/pages/contact" className="underline">Contact us</a> if you would like help choosing.
       </p>
     </div>
   );

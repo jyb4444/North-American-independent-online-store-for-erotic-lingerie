@@ -9,12 +9,14 @@ import FitConfidenceBadge from '@/components/product/FitConfidenceBadge';
 import { useCartStore } from '@/store/cart';
 import { track } from '@/lib/analytics';
 import type { Product, ProductVariant } from '@/types';
-import { ShoppingBag, Star, Sparkles, Share2, Check } from 'lucide-react';
+import { ShoppingBag, Star, Sparkles, Share2, Check, LockKeyhole, RotateCcw, PackageCheck } from 'lucide-react';
 import ReviewSection from '@/components/product/ReviewSection';
 import RelatedProducts from '@/components/product/RelatedProducts';
 import Breadcrumb from '@/components/ui/Breadcrumb';
 import RecentlyViewedSection from '@/components/ui/RecentlyViewedSection';
 import { useRecentlyViewed } from '@/hooks/useRecentlyViewed';
+import Link from 'next/link';
+import { formatMoney, productImage } from '@/lib/product-display';
 
 type Props = {
   product: Product;
@@ -37,8 +39,12 @@ export default function ProductPageClient({ product, relatedProducts }: Props) {
   const [selectedVariant, setSelectedVariant] = useState<ProductVariant | null>(null);
   const [quantity, setQuantity] = useState(1);
   const [added, setAdded] = useState(false);
+  const [adding, setAdding] = useState(false);
   const [copied, setCopied] = useState(false);
   const [fitAdvisorOpen, setFitAdvisorOpen] = useState(false);
+  const [recommendedSize, setRecommendedSize] = useState<string | null>(null);
+  const [recommendationKey, setRecommendationKey] = useState(0);
+  const [selectionStatus, setSelectionStatus] = useState<'incomplete' | 'unavailable' | 'available'>('incomplete');
   const { recordView } = useRecentlyViewed();
   const addItem = useCartStore((s) => s.addItem);
 
@@ -59,13 +65,17 @@ export default function ProductPageClient({ product, relatedProducts }: Props) {
   }
 
   function handleAddToCart() {
-    if (!selectedVariant) return;
-    addItem({
+    if (!selectedVariant || adding) return;
+    setAdding(true);
+    window.setTimeout(() => {
+      addItem({
       variantId: selectedVariant.id,
       productId: product.id,
       title: product.title,
-      image: product.images[0],
-      price: product.price,
+      image: productImage(product),
+      price: selectedVariant.price ?? product.price,
+      currency: selectedVariant.currency ?? product.currency ?? 'USD',
+      stock: selectedVariant.stock,
       size: selectedVariant.size,
       color: selectedVariant.color,
       colorHex: selectedVariant.colorHex,
@@ -73,10 +83,12 @@ export default function ProductPageClient({ product, relatedProducts }: Props) {
       shopifyVariantId: isShopifyVariantGid(selectedVariant.shopifyVariantId ?? selectedVariant.id)
         ? selectedVariant.shopifyVariantId ?? selectedVariant.id
         : undefined,
-    });
-    track.addedToCart(product, selectedVariant, quantity);
-    setAdded(true);
-    setTimeout(() => setAdded(false), 2000);
+      });
+      track.addedToCart(product, selectedVariant, quantity);
+      setAdding(false);
+      setAdded(true);
+      setTimeout(() => setAdded(false), 2000);
+    }, 0);
   }
 
   const discountPct = product.compareAtPrice
@@ -84,6 +96,19 @@ export default function ProductPageClient({ product, relatedProducts }: Props) {
     : null;
   const categoryLabel = product.category.charAt(0).toUpperCase() + product.category.slice(1);
   const details = productDetailBullets(product.description);
+  const selectedPrice = selectedVariant?.price ?? product.price;
+  const selectedCurrency = selectedVariant?.currency ?? product.currency ?? 'USD';
+  const pricesDiffer = new Set(product.variants.map((variant) => variant.price ?? product.price)).size > 1;
+  const maxQuantity = Math.min(99, selectedVariant?.stock ?? 99);
+  const ctaCopy = adding
+    ? 'Adding…'
+    : added
+    ? 'Added to bag'
+      : selectionStatus === 'unavailable'
+        ? 'Combination unavailable'
+        : selectedVariant
+      ? `Add to bag — ${formatMoney(selectedPrice, selectedCurrency)}`
+      : 'Choose options';
 
   return (
     <div className="mx-auto max-w-7xl px-4 pb-28 pt-14 sm:px-6 md:pb-14">
@@ -138,9 +163,11 @@ export default function ProductPageClient({ product, relatedProducts }: Props) {
             )}
 
             <div className="mt-5 flex items-baseline gap-3">
-              <span className="font-serif text-3xl font-light text-gold-400">${product.price.toFixed(2)}</span>
+              <span className="font-serif text-3xl font-light text-gold-400">
+                {!selectedVariant && pricesDiffer ? 'From ' : ''}{formatMoney(selectedPrice, selectedCurrency)}
+              </span>
               {product.compareAtPrice && (
-                <span className="text-lg text-ivory-dim line-through">${product.compareAtPrice.toFixed(2)}</span>
+                <span className="text-lg text-ivory-dim line-through">{formatMoney(product.compareAtPrice, product.currency)}</span>
               )}
               {discountPct && (
                 <span className="border border-crimson-400/50 px-2 py-0.5 text-xs uppercase tracking-widest text-crimson-400">
@@ -180,16 +207,20 @@ export default function ProductPageClient({ product, relatedProducts }: Props) {
             </div>
           </section>
 
-          <VariantSelector product={product} onVariantChange={setSelectedVariant} />
+          <VariantSelector key={`${recommendedSize ?? 'no-recommendation'}-${recommendationKey}`} product={product} onVariantChange={(variant) => {
+            setSelectedVariant(variant);
+            setQuantity((current) => Math.min(current, Math.min(99, variant?.stock ?? 99)));
+          }} onSelectionStatusChange={setSelectionStatus} recommendedSize={recommendedSize} />
           <FitConfidenceBadge product={product} variant="pdp" onOpenFitAdvisor={() => setFitAdvisorOpen(true)} />
 
           <div>
             <p className="mb-3 text-xs font-medium uppercase tracking-[0.2em] text-ivory-muted">Quantity</p>
             <div className="flex w-fit items-center gap-4 border border-wine-700 px-5 py-2.5">
-              <button onClick={() => setQuantity((q) => Math.max(1, q - 1))} className="text-ivory-muted hover:text-gold-400 transition">-</button>
+              <button aria-label="Decrease quantity" disabled={quantity <= 1} onClick={() => setQuantity((q) => Math.max(1, q - 1))} className="min-h-11 min-w-11 text-ivory-muted hover:text-gold-400 disabled:opacity-40 transition">-</button>
               <span className="w-5 text-center text-sm text-ivory">{quantity}</span>
-              <button onClick={() => setQuantity((q) => q + 1)} className="text-ivory-muted hover:text-gold-400 transition">+</button>
+              <button aria-label="Increase quantity" aria-describedby="pdp-quantity-limit" disabled={!selectedVariant || quantity >= maxQuantity} onClick={() => setQuantity((q) => Math.min(maxQuantity, q + 1))} className="min-h-11 min-w-11 text-ivory-muted hover:text-gold-400 disabled:opacity-40 transition">+</button>
             </div>
+            <p id="pdp-quantity-limit" className="mt-2 text-xs text-ivory-dim" aria-live="polite">{selectedVariant ? (quantity >= maxQuantity ? `Maximum quantity reached (${maxQuantity}).` : `Maximum ${maxQuantity} available.`) : 'Choose options to set quantity.'}</p>
           </div>
 
           <button
@@ -202,7 +233,8 @@ export default function ProductPageClient({ product, relatedProducts }: Props) {
 
           <button
             onClick={handleAddToCart}
-            disabled={!selectedVariant}
+            disabled={!selectedVariant || adding}
+            aria-describedby="variant-status"
             className={`flex items-center justify-center gap-2.5 py-4 text-xs font-medium uppercase tracking-[0.2em] transition ${
               added
                 ? 'border border-green-600/50 bg-green-900/30 text-green-400'
@@ -212,8 +244,13 @@ export default function ProductPageClient({ product, relatedProducts }: Props) {
             }`}
           >
             <ShoppingBag size={15} />
-            {added ? 'Added to Bag' : selectedVariant ? 'Add to Bag' : 'Select Size & Color'}
+            {ctaCopy}
           </button>
+          <div className="space-y-2 border border-wine-700 bg-wine-900 p-4 text-sm text-ivory-muted">
+            <p className="flex items-center gap-2"><LockKeyhole size={15} /> Secure checkout</p>
+            <p className="flex items-center gap-2"><RotateCcw size={15} /> <Link href="/pages/returns" className="underline">Review returns policy</Link></p>
+            <p className="flex items-center gap-2"><PackageCheck size={15} /> <Link href="/pages/shipping" className="underline">Final shipping and taxes are shown at checkout</Link></p>
+          </div>
         </div>
       </div>
 
@@ -221,15 +258,16 @@ export default function ProductPageClient({ product, relatedProducts }: Props) {
       <ReviewSection productId={product.id} productHandle={product.handle} seedRating={product.rating} seedCount={product.reviewCount} />
       <RecentlyViewedSection excludeId={product.id} />
 
-      <div className="fixed bottom-0 left-0 right-0 z-40 border-t border-gold-600/20 bg-wine-950/95 px-4 py-3 backdrop-blur-md md:hidden">
+      <div className="fixed bottom-0 left-0 right-0 z-40 border-t border-gold-600/20 bg-wine-950/95 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur-md md:hidden">
         <div className="flex items-center gap-3">
           <div className="min-w-0 flex-1">
             <p className="truncate text-xs text-ivory">{product.title}</p>
-            <p className="font-serif text-base text-gold-400">${product.price.toFixed(2)}</p>
+            <p className="font-serif text-base text-gold-400">{formatMoney(selectedPrice, selectedCurrency)}</p>
           </div>
           <button
             onClick={handleAddToCart}
-            disabled={!selectedVariant}
+            disabled={!selectedVariant || adding}
+            aria-describedby="variant-status"
             className={`flex flex-shrink-0 items-center gap-2 px-5 py-3 text-xs font-medium uppercase tracking-widest transition ${
               added
                 ? 'border border-green-600/50 bg-green-900/30 text-green-400'
@@ -239,7 +277,7 @@ export default function ProductPageClient({ product, relatedProducts }: Props) {
             }`}
           >
             <ShoppingBag size={14} />
-            {added ? 'Added' : selectedVariant ? 'Add to Bag' : 'Select Size'}
+            {ctaCopy}
           </button>
         </div>
       </div>
@@ -249,8 +287,10 @@ export default function ProductPageClient({ product, relatedProducts }: Props) {
         onClose={() => setFitAdvisorOpen(false)}
         product={product}
         onSelectSize={(size) => {
-          const match = product.variants.find((v) => v.size === size);
-          if (match) setSelectedVariant(match);
+          setSelectedVariant(null);
+          setRecommendedSize(size);
+          setRecommendationKey((current) => current + 1);
+          setFitAdvisorOpen(false);
         }}
       />
     </div>

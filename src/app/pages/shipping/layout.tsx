@@ -3,7 +3,7 @@ import { publicPageMetadata } from '@/lib/seo';
 export const metadata = {
   ...publicPageMetadata({
     title: 'Shipping & Fulfillment',
-    description: 'Read Self Love shipping, fulfillment, delivery and discreet packaging information.',
+    description: 'Learn how secure checkout, shipping costs, taxes, returns and order tracking work at Self Love.',
     path: '/pages/shipping',
   }),
 };

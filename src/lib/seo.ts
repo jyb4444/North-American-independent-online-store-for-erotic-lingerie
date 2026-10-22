@@ -2,8 +2,13 @@ import type { Metadata } from 'next';
 
 const FALLBACK_SITE_URL = 'http://localhost:3100';
 
-function productionSiteUrlError(value: string | undefined) {
-  if (process.env.VERCEL_ENV !== 'production') return;
+type SiteEnvironment = { NODE_ENV?: string; VERCEL_ENV?: string; E2E_SHOPIFY_STOREFRONT_URL?: string };
+
+export function productionSiteUrlError(value: string | undefined, env: SiteEnvironment = process.env) {
+  const isolatedE2E = Boolean(env.E2E_SHOPIFY_STOREFRONT_URL);
+  const production = env.VERCEL_ENV === 'production'
+    || (env.NODE_ENV === 'production' && env.VERCEL_ENV !== 'preview' && !isolatedE2E);
+  if (!production) return;
   if (!value) return 'NEXT_PUBLIC_SITE_URL is required for a production deployment.';
   try {
     const url = new URL(value);

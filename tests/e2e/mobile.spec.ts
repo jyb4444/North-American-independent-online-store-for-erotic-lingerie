@@ -23,6 +23,30 @@ test('the product page sticky bar adds to bag', async ({ page }) => {
   const main = page.locator('main');
   await main.getByRole('button', { name: 'Black', exact: true }).click();
   await main.getByRole('button', { name: 'M', exact: true }).click();
-  await main.getByRole('button', { name: 'Add to Bag' }).last().click();
-  await expect(page.getByRole('button', { name: 'Go to checkout' })).toBeVisible();
+  await main.getByRole('button', { name: /Add to bag/ }).last().click();
+  await expect(page.getByRole('button', { name: 'Continue to secure checkout' })).toBeVisible();
+});
+
+test('collection filter sheet combines merchant size and color, announces results, removes chips, and clears a zero-result state', async ({ page }) => {
+  await page.goto('/collections/all');
+  const trigger = page.getByRole('button', { name: /^Filter/ });
+  await trigger.click();
+  const sheet = page.getByRole('dialog', { name: 'Filter products' });
+  await expect(sheet.getByRole('button', { name: 'Close filters' })).toBeFocused();
+  await sheet.getByLabel('Size').selectOption('M');
+  await sheet.getByRole('button', { name: 'Black', exact: true }).click();
+  await expect(sheet.getByRole('button', { name: 'Black', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(sheet.getByRole('button', { name: /Show [1-9]\d* products/ })).toBeVisible();
+  await sheet.getByRole('button', { name: /Show [1-9]\d* products/ }).click();
+  await expect(page.locator('p[aria-live="polite"]').first()).toHaveText(/[1-9]\d* products/);
+  await page.getByLabel('Sort products').selectOption('price-desc');
+  await page.getByRole('button', { name: 'Remove Size: M filter' }).click();
+  await page.getByRole('button', { name: 'Remove Color: Black filter' }).click();
+  await trigger.click();
+  await sheet.getByLabel(/Minimum price in/).fill('999999');
+  await expect(sheet.getByRole('button', { name: 'Show 0 products' })).toBeVisible();
+  await sheet.getByRole('button', { name: 'Clear all' }).click();
+  await expect(sheet.getByRole('button', { name: /Show [1-9]\d* products/ })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(trigger).toBeFocused();
 });

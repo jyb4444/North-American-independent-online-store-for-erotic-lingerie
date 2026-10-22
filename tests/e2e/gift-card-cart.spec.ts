@@ -51,7 +51,7 @@ test('a valid gift card shows the Shopify balance and is passed to checkout', as
     checkoutUrl = route.request().url();
     return route.fulfill({ status: 200, contentType: 'text/html', body: '<h1>Mock Shopify checkout</h1>' });
   });
-  await page.getByRole('button', { name: 'Go to checkout' }).click();
+  await page.getByRole('button', { name: 'Continue to secure checkout' }).click();
   await expect(page.getByRole('heading', { name: 'Mock Shopify checkout' })).toBeVisible();
   expect(checkoutUrl).toMatch(/^https:\/\/e2e-store\.myshopify\.com\/cart\/c\//);
 

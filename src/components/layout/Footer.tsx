@@ -7,31 +7,39 @@ import { Mail } from 'lucide-react';
 
 function NewsletterForm() {
   const [email, setEmail] = useState('');
-  const [state, setState] = useState<'idle' | 'sending' | 'success'>('idle');
+  const [state, setState] = useState<'idle' | 'sending' | 'success' | 'error'>('idle');
+  const [error, setError] = useState('');
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setState('sending');
+    setError('');
     try {
-      await fetch('/api/newsletter', {
+      const response = await fetch('/api/newsletter', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email }),
       });
-    } catch {}
-    setState('success');
+      const data = await response.json().catch(() => ({})) as { error?: string };
+      if (!response.ok) throw new Error(data.error || 'Could not join right now. Please try again.');
+      setState('success');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not join right now. Please try again.');
+      setState('error');
+    }
   }
 
   if (state === 'success') {
     return (
-      <p className="text-xs text-gold-400">
+      <p role="status" aria-live="polite" className="text-xs text-gold-400">
         You&rsquo;re on the list. Welcome to Self Love.
       </p>
     );
   }
 
   return (
-    <form onSubmit={handleSubmit} className="mt-2 flex flex-col gap-2">
+    <form onSubmit={handleSubmit} aria-busy={state === 'sending'} className="mt-2 flex flex-col gap-2">
+      {state === 'error' && <p role="alert" className="border border-crimson-400 bg-red-50 p-2 text-xs text-crimson-600">{error}</p>}
       <div className="flex gap-2">
         <input
           type="email"
@@ -46,7 +54,7 @@ function NewsletterForm() {
           disabled={state === 'sending'}
           className="flex-shrink-0 border border-gold-400 px-3 py-2 text-[10px] font-medium uppercase tracking-widest text-gold-400 transition hover:bg-gold-400 hover:text-wine-950 disabled:opacity-50"
         >
-          {state === 'sending' ? '…' : 'Join'}
+          {state === 'sending' ? 'Joining…' : 'Join'}
         </button>
       </div>
       <p className="text-[10px] text-ivory-dim">Sent discreetly. Unsubscribe anytime.</p>

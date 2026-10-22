@@ -1,12 +1,12 @@
 'use client';
 
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import { ArrowRight, Gift, Heart, ShoppingBag, Sparkles, Trash2, X, Check } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useCartStore } from '@/store/cart';
 import { track } from '@/lib/analytics';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import FitConfidenceBadge from '@/components/product/FitConfidenceBadge';
 import PrivacyTrustBar from '@/components/ui/PrivacyTrustBar';
@@ -16,6 +16,8 @@ import { notifyWishlistChanged, useWishlistSummary } from '@/hooks/useWishlistSu
 import { useFitProfile } from '@/hooks/useFitProfile';
 import type { CartItem, Product } from '@/types';
 import { TRY_ON_PRODUCT_PATH } from '@/lib/featured';
+import { cartTotalsByCurrency, formatMoney, productImage, PRODUCT_IMAGE_FALLBACK } from '@/lib/product-display';
+import { useAccessibleDialog } from '@/components/ui/useAccessibleDialog';
 
 function isShopifyVariantGid(value?: string) {
   return !!value && value.startsWith('gid://shopify/ProductVariant/');
@@ -33,9 +35,21 @@ function CheckoutButton({
 }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const errorRef = useRef<HTMLParagraphElement>(null);
   const setPendingCheckout = useCartStore((state) => state.setPendingCheckout);
 
   async function handleCheckout() {
+    if (new Set(items.map((item) => item.currency ?? 'USD')).size > 1) {
+      setError('Your saved bag contains multiple currencies. Remove and re-add those items before checkout.');
+      window.setTimeout(() => errorRef.current?.focus(), 0);
+      return;
+    }
+    const invalidItem = items.find((item) => !Number.isInteger(item.quantity) || item.quantity < 1 || item.quantity > Math.min(99, item.stock ?? 99));
+    if (invalidItem) {
+      setError(`Correct the quantity for ${invalidItem.title} before checkout (maximum ${Math.min(99, invalidItem.stock ?? 99)}).`);
+      window.setTimeout(() => errorRef.current?.focus(), 0);
+      return;
+    }
     const shopifyLines = items
       .map((item) => ({
         merchandiseId: [item.shopifyVariantId, item.variantId].find(isShopifyVariantGid),
@@ -64,6 +78,7 @@ function CheckoutButton({
     } catch (err) {
       console.error('Checkout failed:', err);
       setError(err instanceof Error ? err.message : 'Could not start checkout. Please remove and re-add this item.');
+      window.setTimeout(() => errorRef.current?.focus(), 0);
     } finally {
       setLoading(false);
     }
@@ -71,13 +86,13 @@ function CheckoutButton({
 
   return (
     <div className="space-y-2">
-      {error && <p className="text-xs leading-relaxed text-crimson-400">{error}</p>}
+      {error && <p ref={errorRef} role="alert" tabIndex={-1} className="border border-crimson-400 bg-red-50 p-3 text-xs leading-relaxed text-crimson-600">{error}</p>}
       <button
         onClick={handleCheckout}
         disabled={loading}
         className="w-full border border-gold-400 py-3.5 text-xs font-medium uppercase tracking-[0.2em] text-gold-400 transition hover:bg-gold-400 hover:text-wine-950 disabled:opacity-60 disabled:cursor-wait"
       >
-        {loading ? 'Preparing checkout...' : 'Go to checkout'}
+        {loading ? 'Preparing checkout…' : 'Continue to secure checkout'}
       </button>
     </div>
   );
@@ -91,11 +106,13 @@ type CartRecommendation = {
 
 export default function CartDrawer() {
   const { items, isOpen, closeCart, removeItem, updateQuantity, totalPrice, giftCard, applyGiftCard, removeGiftCard } = useCartStore();
-  const addItem = useCartStore((s) => s.addItem);
   // Live catalogue for recommendations and fit hints, loaded the first time the bag opens.
   const { products: catalog } = useCatalog(isOpen);
   const { hasProfile, getFitResult } = useFitProfile();
   const wishlistSummary = useWishlistSummary(3);
+  const closeRef = useRef<HTMLButtonElement>(null);
+  const dialogRef = useAccessibleDialog(isOpen, closeCart, closeRef);
+  const reduceMotion = useReducedMotion();
   const router = useRouter();
   const [movingVariantId, setMovingVariantId] = useState<string | null>(null);
   const [moveErrorVariantId, setMoveErrorVariantId] = useState<string | null>(null);
@@ -332,33 +349,6 @@ export default function CartDrawer() {
     closeCart();
   }
 
-  function handleRecommendationAdd(recommendation: CartRecommendation) {
-    const variant = recommendation.product.variants[0];
-    if (!variant) return;
-
-    addItem({
-      variantId: variant.id,
-      productId: recommendation.product.id,
-      title: recommendation.product.title,
-      image: recommendation.product.images[0],
-      price: recommendation.product.price,
-      size: variant.size,
-      color: variant.color,
-      colorHex: variant.colorHex,
-      quantity: 1,
-      shopifyVariantId: isShopifyVariantGid(variant.shopifyVariantId ?? variant.id)
-        ? variant.shopifyVariantId ?? variant.id
-        : undefined,
-    });
-    track.addedToCart(recommendation.product, variant, 1);
-    track.cartRecommendationAdded({
-      product_id: recommendation.product.id,
-      product_handle: recommendation.product.handle,
-      source: 'cart_drawer',
-      recommendation_type: recommendation.type,
-    });
-  }
-
   function handleEmptyGuidanceClick(action: 'continue_shopping' | 'view_saved_styles' | 'try_fit_advisor') {
     track.emptyCartGuidanceClicked({
       action,
@@ -377,19 +367,22 @@ export default function CartDrawer() {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
+            transition={{ duration: reduceMotion ? 0 : 0.2 }}
             onClick={closeCart}
             className="fixed inset-0 z-40 bg-wine-950/70 backdrop-blur-sm"
           />
 
           <motion.div
-            initial={{ x: '100%' }}
-            animate={{ x: 0 }}
-            exit={{ x: '100%' }}
-            transition={{ type: 'spring', stiffness: 300, damping: 35 }}
-            className="fixed right-0 top-0 z-50 flex h-full w-full max-w-md flex-col border-l border-gold-600/20 bg-wine-900 shadow-2xl"
+            ref={dialogRef}
+            initial={reduceMotion ? { opacity: 0 } : { x: '100%' }}
+            animate={reduceMotion ? { opacity: 1 } : { x: 0 }}
+            exit={reduceMotion ? { opacity: 0 } : { x: '100%' }}
+            transition={reduceMotion ? { duration: 0 } : { type: 'spring', stiffness: 300, damping: 35 }}
+            className="fixed right-0 top-0 z-50 flex h-[100dvh] w-full max-w-md flex-col border-l border-gold-600/20 bg-wine-900 shadow-2xl"
             role="dialog"
             aria-modal="true"
             aria-label="Shopping bag"
+            tabIndex={-1}
           >
             {/* Header */}
             <div className="flex items-center justify-between border-b border-gold-600/20 px-6 py-5">
@@ -404,7 +397,7 @@ export default function CartDrawer() {
                   )}
                 </span>
               </div>
-              <button onClick={closeCart} className="text-ivory-dim hover:text-gold-400 transition">
+              <button ref={closeRef} onClick={closeCart} aria-label="Close shopping bag" className="flex h-11 w-11 items-center justify-center text-ivory-dim hover:text-gold-400 transition">
                 <X size={18} />
               </button>
             </div>
@@ -470,7 +463,7 @@ export default function CartDrawer() {
                         return (
                           <li key={item.variantId} className="flex gap-4">
                           <div className="relative h-24 w-20 flex-shrink-0 overflow-hidden rounded-sm bg-wine-800">
-                            <Image src={item.image} alt={item.title} fill sizes="80px" className="object-cover" />
+                            <Image src={item.image || PRODUCT_IMAGE_FALLBACK} alt={item.title} fill sizes="80px" className="object-cover" />
                           </div>
                           <div className="flex flex-1 flex-col justify-between">
                             <div>
@@ -505,33 +498,41 @@ export default function CartDrawer() {
                               <div className="flex items-center gap-3 border border-wine-700 px-3 py-1">
                                 <button
                                   onClick={() => updateQuantity(item.variantId, item.quantity - 1)}
+                                  disabled={item.quantity <= 1}
                                   aria-label="Decrease quantity"
-                                  className="text-ivory-muted hover:text-gold-400 transition"
+                                  className="min-h-11 min-w-11 text-ivory-muted hover:text-gold-400 disabled:opacity-40 transition"
                                 >
                                   −
                                 </button>
                                 <span className="w-4 text-center text-sm text-ivory">{item.quantity}</span>
                                 <button
                                   onClick={() => updateQuantity(item.variantId, item.quantity + 1)}
+                                  disabled={item.quantity >= Math.min(99, item.stock ?? 99)}
                                   aria-label="Increase quantity"
-                                  className="text-ivory-muted hover:text-gold-400 transition"
+                                  aria-describedby={`quantity-limit-${item.variantId}`}
+                                  className="min-h-11 min-w-11 text-ivory-muted hover:text-gold-400 disabled:opacity-40 transition"
                                 >
                                   +
                                 </button>
                               </div>
                               <div className="flex items-center gap-3">
                                 <span className="text-sm text-gold-400">
-                                  ${(item.price * item.quantity).toFixed(2)}
+                                  {formatMoney(item.price * item.quantity, item.currency)}
                                 </span>
                                 <button
                                   onClick={() => handleRemove(item.variantId)}
                                   aria-label="Remove item"
-                                  className="text-wine-600 hover:text-crimson-400 transition"
+                                  className="flex h-11 w-11 items-center justify-center text-wine-600 hover:text-crimson-400 transition"
                                 >
                                   <Trash2 size={13} />
                                 </button>
                               </div>
                             </div>
+                            <p id={`quantity-limit-${item.variantId}`} className="mt-1 text-[11px] text-ivory-dim" aria-live="polite">
+                              {item.quantity >= Math.min(99, item.stock ?? 99)
+                                ? `Maximum quantity reached (${Math.min(99, item.stock ?? 99)}).`
+                                : `Maximum ${Math.min(99, item.stock ?? 99)} available.`}
+                            </p>
                             {product && (
                               <div className="mt-2">
                                 <button
@@ -572,7 +573,6 @@ export default function CartDrawer() {
                       <div className="mt-4 space-y-3">
                         {recommendations.map((recommendation) => {
                           const { product } = recommendation;
-                          const variant = product.variants[0];
                           return (
                             <div key={product.id} className="flex gap-3 border border-wine-800 bg-wine-950/25 p-2.5">
                               <Link
@@ -580,7 +580,7 @@ export default function CartDrawer() {
                                 onClick={() => handleRecommendationClick(recommendation)}
                                 className="relative h-20 w-16 flex-shrink-0 overflow-hidden bg-wine-800"
                               >
-                                <Image src={product.images[0]} alt={product.title} fill sizes="64px" className="object-cover" />
+                                <Image src={productImage(product)} alt={product.title} fill sizes="64px" className="object-cover" />
                               </Link>
                               <div className="min-w-0 flex-1">
                                 <Link
@@ -590,7 +590,7 @@ export default function CartDrawer() {
                                 >
                                   {product.title}
                                 </Link>
-                                <p className="mt-1 font-serif text-sm text-gold-400">${product.price.toFixed(2)}</p>
+                                <p className="mt-1 font-serif text-sm text-gold-400">{formatMoney(product.price, product.currency)}</p>
                                 <div className="mt-2 flex items-center gap-3">
                                   <Link
                                     href={`/products/${product.handle}`}
@@ -599,15 +599,7 @@ export default function CartDrawer() {
                                   >
                                     View item
                                   </Link>
-                                  {variant && (
-                                    <button
-                                      type="button"
-                                      onClick={() => handleRecommendationAdd(recommendation)}
-                                      className="text-[10px] uppercase tracking-widest text-gold-400 transition hover:text-gold-300"
-                                    >
-                                      Add to bag
-                                    </button>
-                                  )}
+                                  <Link href={`/products/${product.handle}`} onClick={() => handleRecommendationClick(recommendation)} className="text-[10px] uppercase tracking-widest text-gold-400 transition hover:text-gold-300">Choose options</Link>
                                 </div>
                               </div>
                             </div>
@@ -624,9 +616,13 @@ export default function CartDrawer() {
             {items.length > 0 && (
               <div className="border-t border-gold-600/20 px-6 py-6 space-y-4">
                 {/* Subtotal row */}
-                <div className="flex justify-between">
+                <div className="flex justify-between gap-4">
                   <span className="text-xs uppercase tracking-widest text-ivory-muted">Subtotal</span>
-                  <span className="font-serif text-lg font-light text-gold-400">${totalPrice().toFixed(2)}</span>
+                  <span className="text-right font-serif text-lg font-light text-gold-400">
+                    {Object.entries(cartTotalsByCurrency(items)).map(([currency, amount]) => (
+                      <span key={currency} className="block">{formatMoney(amount, currency)}</span>
+                    ))}
+                  </span>
                 </div>
 
                 {/* Gift card applied */}
@@ -688,9 +684,7 @@ export default function CartDrawer() {
                 <p className="text-xs text-ivory-dim">
                   Review your bag before continuing to secure checkout.
                 </p>
-                <p className="text-[11px] text-ivory-dim">
-                  Billing appears discreetly on all statements.
-                </p>
+                <p className="text-[11px] text-ivory-dim">Final shipping and taxes are shown at checkout.</p>
                 <PrivacyTrustBar context="cart" compact />
                 <CheckoutButton
                   items={items}

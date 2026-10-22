@@ -1,17 +1,21 @@
 'use client';
 
 import { useState, useEffect, useRef } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import { Search, X } from 'lucide-react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { useCatalog } from '@/hooks/useCatalog';
+import { formatMoney, productImage, productImageAlt } from '@/lib/product-display';
+import { useAccessibleDialog } from '@/components/ui/useAccessibleDialog';
 
 type Props = { open: boolean; onClose: () => void };
 
 export default function SearchModal({ open, onClose }: Props) {
   const [query, setQuery] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
+  const dialogRef = useAccessibleDialog(open, onClose, inputRef);
+  const reduceMotion = useReducedMotion();
 
   useEffect(() => {
     if (!open) return;
@@ -22,14 +26,6 @@ export default function SearchModal({ open, onClose }: Props) {
       window.clearTimeout(focusId);
     };
   }, [open]);
-
-  useEffect(() => {
-    function handleKey(e: KeyboardEvent) {
-      if (e.key === 'Escape') onClose();
-    }
-    document.addEventListener('keydown', handleKey);
-    return () => document.removeEventListener('keydown', handleKey);
-  }, [onClose]);
 
   // Loaded when the panel first opens; this is the live (Shopify) catalogue.
   const { products: catalog, loading } = useCatalog(open);
@@ -52,20 +48,23 @@ export default function SearchModal({ open, onClose }: Props) {
     <AnimatePresence>
       {open && (
         <>
-          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: reduceMotion ? 0 : 0.2 }}
             onClick={onClose} className="fixed inset-0 z-50 bg-wine-950/70 backdrop-blur-sm" />
 
           <motion.div
-            initial={{ opacity: 0, y: -20 }} animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -20 }} transition={{ duration: 0.2 }}
+            ref={dialogRef}
+            initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -20 }} animate={{ opacity: 1, y: 0 }}
+            exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -20 }} transition={{ duration: reduceMotion ? 0 : 0.2 }}
             className="fixed left-0 right-0 top-0 z-50 border-b border-gold-600/20 bg-wine-900 px-4 pb-6 pt-4 shadow-2xl"
             role="dialog"
             aria-modal="true"
-            aria-label="Search"
+            aria-labelledby="search-dialog-title"
+            tabIndex={-1}
           >
             {/* Input */}
             <div className="mx-auto flex max-w-2xl items-center gap-3">
               <Search size={16} className="flex-shrink-0 text-gold-400" />
+              <h2 id="search-dialog-title" className="sr-only">Search</h2>
               <input
                 ref={inputRef}
                 type="text"
@@ -75,13 +74,13 @@ export default function SearchModal({ open, onClose }: Props) {
                 aria-label="Search products"
                 className="flex-1 bg-transparent text-base text-ivory placeholder-ivory-dim focus:outline-none"
               />
-              <button onClick={onClose} className="text-ivory-dim hover:text-gold-400 transition">
+              <button onClick={onClose} aria-label="Close search" className="flex h-11 w-11 items-center justify-center text-ivory-dim hover:text-gold-400 transition">
                 <X size={18} />
               </button>
             </div>
 
             {/* Results */}
-            <div className="mx-auto mt-5 max-w-2xl">
+            <div className="mx-auto mt-5 max-w-2xl" aria-live="polite" aria-busy={loading}>
               {q.length >= 2 ? (
                 loading ? (
                   <p className="text-sm text-ivory-muted">Searching…</p>
@@ -97,11 +96,12 @@ export default function SearchModal({ open, onClose }: Props) {
                         <Link key={p.id} href={`/products/${p.handle}`} onClick={onClose}
                           className="group flex gap-3 sm:flex-col">
                           <div className="relative h-16 w-12 flex-shrink-0 overflow-hidden bg-wine-800 sm:h-32 sm:w-full">
-                            <Image src={p.images[0]} alt={p.title} fill sizes="120px" className="object-cover" />
+                            <Image src={productImage(p)} alt={productImageAlt(p)} fill sizes="120px" className="object-cover" />
                           </div>
                           <div className="min-w-0">
                             <p className="truncate text-xs text-ivory group-hover:text-gold-400 transition">{p.title}</p>
-                            <p className="text-xs text-gold-400">${p.price.toFixed(2)}</p>
+                            <p className="text-xs text-gold-400">{formatMoney(p.price, p.currency)}</p>
+                            <p className="text-[11px] text-ivory-dim">{p.variants.some((variant) => variant.stock > 0) ? 'Options in stock' : 'Currently unavailable'}</p>
                           </div>
                         </Link>
                       ))}
@@ -123,7 +123,7 @@ export default function SearchModal({ open, onClose }: Props) {
                             {category.products.map((p) => (
                               <Link key={p.id} href={`/products/${p.handle}`} onClick={onClose} className="group">
                                 <div className="relative aspect-[3/4] overflow-hidden bg-wine-800">
-                                  <Image src={p.images[0]} alt={p.title} fill sizes="80px" className="object-cover transition-transform duration-300 group-hover:scale-105" />
+                                  <Image src={productImage(p)} alt={productImageAlt(p)} fill sizes="80px" className="object-cover transition-transform duration-300 group-hover:scale-105" />
                                 </div>
                               </Link>
                             ))}

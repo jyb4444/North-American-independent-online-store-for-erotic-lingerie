@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Bell, X } from 'lucide-react';
 import type { Product, ProductVariant } from '@/types';
@@ -10,15 +10,17 @@ import SizeGuideModal from '@/components/ui/SizeGuideModal';
 type Props = {
   product: Product;
   onVariantChange: (variant: ProductVariant | null) => void;
+  recommendedSize?: string | null;
+  onSelectionStatusChange?: (status: 'incomplete' | 'unavailable' | 'available') => void;
 };
 
 type NotifyState = 'idle' | 'sending' | 'success' | 'error';
 
-export default function VariantSelector({ product, onVariantChange }: Props) {
+export default function VariantSelector({ product, onVariantChange, recommendedSize, onSelectionStatusChange }: Props) {
   const sizes = [...new Set(product.variants.map((v) => v.size))];
   const colors = [...new Map(product.variants.map((v) => [v.color, v])).values()];
 
-  const [selectedSize, setSelectedSize] = useState<string | null>(null);
+  const [selectedSize, setSelectedSize] = useState<string | null>(recommendedSize && sizes.includes(recommendedSize) ? recommendedSize : null);
   const [selectedColor, setSelectedColor] = useState<string | null>(null);
   const [sizeGuideOpen, setSizeGuideOpen] = useState(false);
 
@@ -29,20 +31,18 @@ export default function VariantSelector({ product, onVariantChange }: Props) {
 
   function resolve(size: string | null, color: string | null) {
     if (!size || !color) return null;
-    return product.variants.find((v) => v.size === size && v.color === color) ?? null;
+    const variant = product.variants.find((v) => v.size === size && v.color === color);
+    return variant && variant.stock > 0 ? variant : null;
   }
 
   const currentVariant = resolve(selectedSize, selectedColor);
   const stockCount = currentVariant?.stock ?? null;
+  const selectionStatus = currentVariant ? 'available' : selectedSize && selectedColor ? 'unavailable' : 'incomplete';
+  useEffect(() => onSelectionStatusChange?.(selectionStatus), [onSelectionStatusChange, selectionStatus]);
 
   function handleSize(size: string) {
     const available = selectedColor ? isAvailable(size, selectedColor) : hasAnyStock(size);
-    if (!available) {
-      setNotifySize(size === notifySize ? null : size);
-      setNotifyState('idle');
-      setNotifyError('');
-      return;
-    }
+    if (!available) return;
     setNotifySize(null);
     setSelectedSize(size);
     const variant = resolve(size, selectedColor);
@@ -57,6 +57,16 @@ export default function VariantSelector({ product, onVariantChange }: Props) {
     onVariantChange(variant);
     if (variant) track.variantSelected(product.id, variant);
   }
+
+  const status = !selectedColor && !selectedSize
+    ? 'Choose a color and size.'
+    : selectedColor && !selectedSize
+      ? `${selectedColor} selected. Choose a size.`
+      : selectedSize && !selectedColor
+        ? `${selectedSize} selected. Choose a color.`
+        : currentVariant
+          ? `${selectedColor} / ${selectedSize} selected. ${stockCount && stockCount <= 10 ? `Only ${stockCount} left.` : 'In stock.'}`
+          : `${selectedColor} / ${selectedSize} is unavailable. Choose another combination.`;
 
   function isAvailable(size: string, color: string) {
     const v = product.variants.find((v) => v.size === size && v.color === color);
@@ -101,35 +111,40 @@ export default function VariantSelector({ product, onVariantChange }: Props) {
   return (
     <div className="space-y-6">
       {/* Color */}
-      <div>
-        <p className="mb-3 text-xs font-medium uppercase tracking-[0.2em] text-ivory-muted">
+      <fieldset>
+        <legend className="mb-3 text-xs font-medium uppercase tracking-[0.2em] text-ivory-muted">
           Color{selectedColor ? ` — ${selectedColor}` : ''}
-        </p>
+        </legend>
         <div className="flex gap-3">
-          {colors.map((v) => (
-            <motion.button
+          {colors.map((v) => {
+            const available = selectedSize
+              ? isAvailable(selectedSize, v.color)
+              : product.variants.some((candidate) => candidate.color === v.color && candidate.stock > 0);
+            return <motion.button
               key={v.color}
               whileHover={{ scale: 1.1 }}
               whileTap={{ scale: 0.95 }}
               onClick={() => handleColor(v.color)}
-              title={v.color}
-              className={`h-7 w-7 rounded-full border-2 transition ${
+              aria-label={v.color}
+              aria-pressed={selectedColor === v.color}
+              disabled={!available}
+              className={`flex h-11 w-11 items-center justify-center rounded-full border-2 transition disabled:cursor-not-allowed disabled:opacity-40 ${
                 selectedColor === v.color
                   ? 'border-gold-400 ring-1 ring-gold-400/30 ring-offset-1 ring-offset-wine-900'
                   : 'border-wine-700 hover:border-gold-600'
               }`}
-              style={{ backgroundColor: v.colorHex }}
-            />
-          ))}
+            ><span className="h-6 w-6 rounded-full border border-wine-600" style={{ backgroundColor: v.colorHex }} /></motion.button>;
+          })}
         </div>
-      </div>
+      </fieldset>
 
       {/* Size */}
-      <div>
+      <fieldset>
+        <legend className="sr-only">Size</legend>
         <div className="mb-3 flex items-center justify-between">
-          <p className="text-xs font-medium uppercase tracking-[0.2em] text-ivory-muted">Size</p>
+          <span aria-hidden="true" className="text-xs font-medium uppercase tracking-[0.2em] text-ivory-muted">Size</span>
           <button onClick={() => setSizeGuideOpen(true)}
-            className="text-xs text-gold-400/70 underline underline-offset-2 hover:text-gold-400 transition">
+            type="button" className="min-h-11 px-2 text-xs text-gold-400/70 underline underline-offset-2 hover:text-gold-400 transition">
             Size Guide
           </button>
           <SizeGuideModal open={sizeGuideOpen} onClose={() => setSizeGuideOpen(false)} />
@@ -138,26 +153,43 @@ export default function VariantSelector({ product, onVariantChange }: Props) {
           {sizes.map((size) => {
             const available = selectedColor ? isAvailable(size, selectedColor) : hasAnyStock(size);
             const active = selectedSize === size;
-            const isNotifyTarget = notifySize === size;
             return (
-              <button
-                key={size}
-                onClick={() => handleSize(size)}
-                className={`min-w-[3rem] border px-4 py-2 text-xs font-medium uppercase tracking-widest transition ${
-                  active
-                    ? 'border-gold-400 bg-gold-400 text-wine-950'
-                    : available
-                    ? 'border-wine-700 text-ivory-muted hover:border-gold-400 hover:text-gold-400'
-                    : isNotifyTarget
-                    ? 'border-gold-400/40 text-ivory-dim'
-                    : 'border-wine-800 text-wine-700 line-through'
-                }`}
-              >
-                {size}
-              </button>
+              <div key={size} className="flex flex-col items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => handleSize(size)}
+                  aria-pressed={active}
+                  disabled={!available}
+                  className={`min-h-11 min-w-[3rem] border px-4 py-2 text-xs font-medium uppercase tracking-widest transition disabled:cursor-not-allowed ${
+                    active
+                      ? 'border-gold-400 bg-gold-400 text-wine-950'
+                      : available
+                      ? 'border-wine-700 text-ivory-muted hover:border-gold-400 hover:text-gold-400'
+                      : 'border-wine-800 text-wine-700 line-through'
+                  }`}
+                >
+                  {size}
+                </button>
+                {!available && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setNotifySize(size === notifySize ? null : size);
+                      setNotifyState('idle');
+                      setNotifyError('');
+                    }}
+                    aria-expanded={notifySize === size}
+                    className="min-h-11 px-1 text-[10px] text-gold-400 underline"
+                  >
+                    Notify me for size {size}
+                  </button>
+                )}
+              </div>
             );
           })}
         </div>
+
+        <p id="variant-status" className="mt-3 text-sm text-ivory-muted" aria-live="polite">{status}</p>
 
         {/* Low-stock indicator */}
         <AnimatePresence>
@@ -197,7 +229,7 @@ export default function VariantSelector({ product, onVariantChange }: Props) {
                       Enter your email to be notified privately when it returns.
                     </p>
                   </div>
-                  <button onClick={() => setNotifySize(null)} className="text-ivory-dim hover:text-gold-400 transition flex-shrink-0">
+                  <button onClick={() => setNotifySize(null)} aria-label="Close restock notification form" className="flex h-11 w-11 flex-shrink-0 items-center justify-center text-ivory-dim transition hover:text-gold-400">
                     <X size={13} />
                   </button>
                 </div>
@@ -232,7 +264,7 @@ export default function VariantSelector({ product, onVariantChange }: Props) {
             </motion.div>
           )}
         </AnimatePresence>
-      </div>
+      </fieldset>
     </div>
   );
 }

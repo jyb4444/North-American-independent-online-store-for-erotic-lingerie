@@ -93,8 +93,6 @@ function publicCollections(collections: Collection[]) {
   return collections.filter((collection) => isPublicCollectionHandle(collection.handle));
 }
 
-const SIZE_VALUES = ['XS', 'S', 'M', 'L', 'XL', 'XXL', 'Free Size'] as const;
-
 // In stock but the exact quantity is unknown (the Storefront token may not have inventory
 // access). Large enough that no "only N left" scarcity message is shown.
 const IN_STOCK_QUANTITY_UNKNOWN = 999;
@@ -121,13 +119,12 @@ function moneyToNumber(money?: ShopifyMoney) {
   return Number.isFinite(value) ? value : 0;
 }
 
-function normalizeSize(value?: string): ProductVariant['size'] {
+export function normalizeShopifySize(value?: string): ProductVariant['size'] {
   if (!value || value === 'Default Title') return 'Free Size';
-  const normalized = value.trim().toUpperCase();
-  if (normalized === 'ONE SIZE' || normalized === 'ONESIZE' || normalized === 'FREE') return 'Free Size';
-  return SIZE_VALUES.includes(normalized as ProductVariant['size'])
-    ? normalized as ProductVariant['size']
-    : 'Free Size';
+  const trimmed = value.trim();
+  const normalized = trimmed.toUpperCase().replace(/[\s_-]+/g, ' ');
+  if (['ONE SIZE', 'ONESIZE', 'FREE', 'FREE SIZE', 'OS', 'O/S'].includes(normalized)) return 'Free Size';
+  return trimmed;
 }
 
 function colorHex(color: string) {
@@ -159,7 +156,7 @@ function categoryFor(product: ShopifyProduct) {
   return 'lingerie';
 }
 
-function mapShopifyProduct(product: ShopifyProduct): Product {
+export function mapShopifyProduct(product: ShopifyProduct): Product {
   const price = moneyToNumber(product.priceRange.minVariantPrice);
   const compareAt = moneyToNumber(product.compareAtPriceRange.minVariantPrice);
   const tags = product.tags.map((tag) => tag.toLowerCase());
@@ -171,7 +168,7 @@ function mapShopifyProduct(product: ShopifyProduct): Product {
 
   const variants = product.variants.edges.map(({ node }, index): ProductVariant => {
     const color = optionValue(node, ['color', 'colour']) ?? 'Default';
-    const size = normalizeSize(optionValue(node, ['size']) ?? node.title);
+    const size = normalizeShopifySize(optionValue(node, ['size']));
 
     return {
       id: node.id,

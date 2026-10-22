@@ -1,6 +1,6 @@
 export type ProductVariant = {
   id: string;
-  size: 'XS' | 'S' | 'M' | 'L' | 'XL' | 'XXL' | 'Free Size';
+  size: string;
   color: string;
   colorHex: string;
   stock: number;
@@ -59,6 +59,8 @@ export type CartItem = {
   title: string;
   image: string;
   price: number;
+  currency?: string;
+  stock?: number;
   size: string;
   color: string;
   colorHex: string;

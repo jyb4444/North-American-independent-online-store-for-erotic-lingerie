@@ -155,4 +155,20 @@ test.describe('D05 redeeming a gift card at checkout', () => {
     expect(huge.status()).toBe(400);
     expect(await recordedCartCreates()).toEqual([]);
   });
+
+  test('one unresolved bag item rejects the entire checkout', async ({ request }) => {
+    const item = (overrides: Record<string, unknown>) => ({
+      productId: 'product', title: 'Style', image: '', price: 30, size: 'M', color: 'Black', colorHex: '#000', quantity: 1,
+      ...overrides,
+    });
+    const res = await request.post('/api/shopify/cart', {
+      data: { items: [
+        item({ variantId: REGULAR_VARIANT, shopifyVariantId: REGULAR_VARIANT }),
+        item({ productId: 'missing', variantId: 'missing-variant', title: 'Unavailable style' }),
+      ] },
+    });
+    expect(res.status()).toBe(422);
+    expect((await res.json()).error).toContain('One or more bag items are unavailable');
+    expect(await recordedCartCreates()).toEqual([]);
+  });
 });

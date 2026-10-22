@@ -45,7 +45,7 @@ test.describe('D11 the bag survives an unfinished checkout', () => {
     });
     await page.goto('/');
     await page.getByRole('button', { name: 'Open bag' }).click();
-    await page.getByRole('button', { name: 'Go to checkout' }).click();
+    await page.getByRole('button', { name: 'Continue to secure checkout' }).click();
     await expect(page.getByRole('heading', { name: 'Mock Shopify checkout' })).toBeVisible();
     expect(cartId).toMatch(/^gid:\/\/shopify\/Cart\//);
     return cartId;
@@ -131,14 +131,14 @@ test.describe('D25 / D30 age gate and pop-ups', () => {
     expect(['none', 'removed']).toContain(display);
   });
 
-  test('the first-order offer waits until the age gate is passed', async ({ page }) => {
+  test('the unsupported first-order offer is not shown', async ({ page }) => {
     await page.goto('/');
     await expect(page.getByRole('dialog', { name: 'Adults Only' })).toBeVisible();
     await page.waitForTimeout(2_500);
     await expect(page.getByRole('button', { name: 'Close first free offer' })).toHaveCount(0);
 
     await page.getByRole('button', { name: 'I am 18 or older — Enter' }).click();
-    await expect(page.getByRole('button', { name: 'Close first free offer' })).toBeVisible({ timeout: 5_000 });
+    await expect(page.getByRole('button', { name: 'Close first free offer' })).toHaveCount(0);
   });
 });
 
