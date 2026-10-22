@@ -101,3 +101,21 @@
 ### Skipped
 
 - No THIS ROUND item was skipped. Only local browser execution remains for the owner environment.
+
+## 2026-10-22 — Search backdrop remediation
+
+- **B-107** — `src/components/layout/Header.tsx`: kept the desktop Search trigger and `searchOpen` ownership unchanged, and moved the existing `SearchModal` from inside the sticky, backdrop-filtered header to the fragment sibling immediately after `</header>`. This lets the existing fixed backdrop cover the viewport so a real backdrop click can close Search and run the existing scroll-lock cleanup and opener-focus restoration.
+
+### Verification
+
+- `npm run lint`: pass.
+- `npx tsc --noEmit`: pass.
+- `npm run test:unit`: pass, 14/14.
+- `npm run build`: blocked by the sandbox when Turbopack/PostCSS attempts to bind an internal port (`Operation not permitted`).
+- `VERCEL_ENV=preview npx next build --webpack`: pass, including all 46 static pages.
+- `git diff -- src/components/layout/Header.tsx`: confirms one unchanged desktop Search trigger and one `SearchModal` immediately after `</header>`; `SearchModal.tsx`, `useAccessibleDialog.ts`, `MobileBottomNav.tsx`, and `tests/e2e/remediation.spec.ts` remain unchanged this round.
+- Per the run constraint, E2E was not executed in the sandbox. The owner must rerun exactly `npx playwright test tests/e2e/remediation.spec.ts --project=e2e-chrome` locally.
+
+### Skipped
+
+- No THIS ROUND item was skipped.

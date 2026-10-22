@@ -1,35 +1,33 @@
 STATUS: PASS
 
-# PM Review — Local-suite remediation, round 1
+# PM Review — 2026-10-22
 
-Date: 2026-10-22
-
-The implementation addresses all six THIS ROUND items without adding product or UX scope. The application changes are limited to the two confirmed regressions/API defects; the remaining changes correct stale or previously unexecuted tests while preserving their behavioral assertions. The in-sandbox release gates pass through the documented webpack build path. Playwright execution remains intentionally deferred to the owner's local environment under `.ai-team/TASK.md` and is not treated as a review failure.
-
-## THIS ROUND acceptance review
+## THIS ROUND acceptance
 
 | ID | Result | Evidence |
 |---|---|---|
-| B-101 | PASS | The signed-in menu now has the user-identifiable accessible name ``${displayName} account menu`` while retaining `aria-expanded` and `aria-controls` (`src/components/layout/Header.tsx:134-148`). The existing account tests still open the menu by `alice`/`mallory`, sign out, verify `Sign In`, and check the shared-device bag/local-storage cleanup (`tests/e2e/account.spec.ts:27-56`). |
-| B-102 | PASS | Every direct line is rejected with 400 before Shopify work when its object shape, merchandise GID, or 1–99 quantity is invalid; valid but unresolved bag items still take the separate 422 path (`src/app/api/shopify/cart/route.ts:45-84`). The API test asserts 400 for zero/huge quantities, no cart creations, and retains the unresolved-item 422 assertion (`tests/api/gift-card.spec.ts:149-172`). The 400-versus-422 decision is recorded in `.ai-team/CHANGELOG.md:86`. |
-| B-103 | PASS | Search uses exact accessible-name matching, footer/bag alerts are scoped to their owning regions, and decorative thumbnails are located structurally (`tests/e2e/remediation.spec.ts:25-35,112-129,192-205,257-262`). The fixture allowlist is test-local and filters only matching console/response errors; all page errors and unrelated local 5xx/console errors remain failures (`tests/e2e/fixtures.ts:19-77`). The newsletter assertions still prove retained input and success only after retry. |
-| B-104 | PASS | The desktop test now expects the one rendered disabled `Choose options` CTA and retains unavailable-color, Fit Advisor, Quick View, and empty-bag checks (`tests/e2e/remediation.spec.ts:132-162`). The application keeps its desktop CTA and `md:hidden` mobile sticky CTA unchanged (`src/app/(shop)/products/[handle]/ProductPageClient.tsx:234-281`), and the mobile add-to-bag flow remains covered (`tests/e2e/mobile.spec.ts:20-28`). The rationale is recorded in `.ai-team/CHANGELOG.md:88`. |
-| B-105 | PASS | Shopping tests now drive the labelled native sort select in both directions, assert the disabled current `Choose options` copy, and target the named Size Guide dialog through open and Escape-close (`tests/e2e/shopping.spec.ts:31-43,71-82`). The original shopper outcomes remain asserted and no application behavior was rolled back. |
-| B-106 | PASS | The successful return test waits for the durable server-rendered `Return Started` panel and `View Latest Request` link before its database query, then preserves eligible/submitted state, request navigation, cancellation, closed-state, and removed-button checks (`tests/e2e/orders.spec.ts:32-57`). This matches the post-refresh branch in `src/app/(account)/orders/[id]/page.tsx:123-142` and adds no sleep or relaxed status assertion. |
+| B-107 | PASS | `src/components/layout/Header.tsx:75-77,119-121,250-252` now returns a fragment containing the unchanged sticky/backdrop-filtered header and exactly one desktop `SearchModal` immediately after `</header>`. The trigger retains the exact accessible name `Search` and the same `searchOpen` state; no transformed, filtered, contained, or overflow-clipped wrapper was added around the modal. `src/components/ui/SearchModal.tsx:47-62` remains a real `fixed inset-0` backdrop with `onClick={onClose}` and a sibling dialog. `src/components/ui/useAccessibleDialog.ts:15-60`, `src/components/layout/MobileBottomNav.tsx:36-39`, and `tests/e2e/remediation.spec.ts:25-77` are unchanged in this round. The existing hook still captures the exact opener, locks/restores body overflow, traps focus, handles Escape, and restores opener focus during cleanup. With the desktop overlay removed from the sticky filtered header's containing/stacking context, `(4, 700)` at 1280×720 is on the viewport backdrop and invokes that existing cleanup. |
+
+## Scope and regression review
+
+- The application diff is limited to `src/components/layout/Header.tsx`; it is the structural move specified by the finalized backlog and design spec. No test, shared dialog behavior, mobile Search state, copy, visual styling, policy content, or unrelated flow changed.
+- Code inspection finds one desktop Search trigger and one desktop `SearchModal`, both controlled by the existing `searchOpen` state.
+- The real pointer click at `tests/e2e/remediation.spec.ts:34` and its focus assertion at line 35 remain intact. Reduced-motion coverage at lines 67-77 also remains intact.
+- Browser E2E was not run because `.ai-team/TASK.md` explicitly says E2E cannot run in this sandbox. Per the owner instruction, this is not a review failure. Local verification still required: `npx playwright test tests/e2e/remediation.spec.ts --project=e2e-chrome`.
 
 ## Build and test results
 
-| Check | Result | Notes |
+| Check | Result | Detail |
 |---|---|---|
-| `npm run lint` | PASS | Exit 0. |
-| `npx tsc --noEmit` | PASS | Exit 0. |
-| `npm run test:unit` | PASS | 14/14 tests passed. |
-| `VERCEL_ENV=preview npx next build --webpack` | PASS | Production compile, TypeScript validation, and all 46 static pages completed. |
-| `npm run build` | BLOCKED | Turbopack/PostCSS attempted to bind an internal process port and failed with sandbox `EPERM`; this is the known sandbox restriction, while the webpack production build passes. |
-| `npx playwright test --list` | PASS | 238 tests discovered, including all corrected cases. |
-| Playwright execution | NOT RUN | `.ai-team/TASK.md` states E2E cannot run in this sandbox. The owner should rerun `tests/api/gift-card.spec.ts`, `tests/e2e/account.spec.ts`, `tests/e2e/remediation.spec.ts`, `tests/e2e/shopping.spec.ts`, and `tests/e2e/orders.spec.ts`, then the full suite locally. |
-| `git diff --check` | PASS | No whitespace errors. |
+| `npm run lint` | PASS | ESLint exited 0. |
+| `npx tsc --noEmit` | PASS | TypeScript exited 0 with no diagnostics. |
+| `npm run test:unit` | PASS | 14 passed, 0 failed. The expected Zustand unavailable-storage diagnostics appeared in the Node-only test environment. |
+| `npm run build` | ENVIRONMENT BLOCKED | Next 16.2.7 Turbopack reached CSS processing, then the sandbox denied its internal process port bind with `Operation not permitted`. This is the known sandbox limitation, not an application compile error. |
+| `VERCEL_ENV=preview npx next build --webpack` | PASS | Production compilation, TypeScript, page-data collection, and all 46 static pages completed successfully. |
+| Targeted Playwright E2E | LOCAL-ONLY | Not executed per `.ai-team/TASK.md`; rerun the exact command above locally. |
 
-## Review disposition
+## Non-blocking note
 
-No THIS ROUND item failed code review or the available verification gates. No follow-up developer pass is required before the owner reruns the five named Playwright files and the full local suite.
+`git diff --check` reports Markdown trailing spaces used as hard line breaks in PM/UX audit documents and one final blank line in `UX_AUDIT.md`. These are documentation-formatting artifacts outside the application change and do not affect B-107 or any release gate.
+
+Failed THIS ROUND items: 0.

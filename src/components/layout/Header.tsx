@@ -73,7 +73,8 @@ export default function Header() {
   const avatarUrl = user?.user_metadata?.avatar_url as string | undefined;
 
   return (
-    <header className="sticky top-0 z-50 border-b border-gold-600/20 bg-wine-950/90 backdrop-blur-md">
+    <>
+      <header className="sticky top-0 z-50 border-b border-gold-600/20 bg-wine-950/90 backdrop-blur-md">
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6">
 
         {/* Logo */}
@@ -118,7 +119,6 @@ export default function Header() {
           <button onClick={() => setSearchOpen(true)} aria-label="Search" className="text-ivory-muted transition hover:text-gold-400">
             <Search size={17} />
           </button>
-          <SearchModal open={searchOpen} onClose={() => setSearchOpen(false)} />
           <HeaderWishlistLink />
 
           {/* Not signed in */}
@@ -247,6 +247,8 @@ export default function Header() {
           </div>
         </nav>
       )}
-    </header>
+      </header>
+      <SearchModal open={searchOpen} onClose={() => setSearchOpen(false)} />
+    </>
   );
 }

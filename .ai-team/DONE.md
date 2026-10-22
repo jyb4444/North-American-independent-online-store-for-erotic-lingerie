@@ -1,91 +1,68 @@
 # Run Handoff
 
-Date: 2026-10-22  
-Outcome: **PASS on PM review round 1**. This run improved the existing project; it did not rebuild or expand it.
+Date: 2026-10-22
 
-## Completed this run
+Outcome: **PASS on PM review round 1**. This run made one targeted correction to the existing storefront and did not rebuild or expand it.
 
-All six `THIS ROUND` backlog items were implemented and passed PM code review:
+## Items completed
 
-| ID | Completed result |
+| ID | Result |
 |---|---|
-| B-101 | Restored the signed-in user's name in the account-menu accessible name while retaining menu semantics and the existing sign-out/bag-clearing behavior. |
-| B-102 | Validates direct cart lines before Shopify work: malformed merchandise IDs or quantities outside 1–99 return 400 without cart creation; valid-but-unavailable commerce state remains 422. |
-| B-103 | Repaired the four previously unexecuted remediation tests with exact/scoped locators and a narrowly test-local allowance for the intentional newsletter 500; unrelated page, console, and 5xx errors still fail. |
-| B-104 | Corrected the desktop unavailable-variant test to expect one visible disabled CTA; the intentionally mobile-only sticky CTA and its mobile coverage remain unchanged. |
-| B-105 | Updated legacy shopping tests for the labelled native sort select, current `Choose options` CTA, and named `Size Guide` dialog without rolling back intended UI behavior. |
-| B-106 | Made the return-flow test wait for the durable post-refresh `Return Started` state while preserving database, navigation, cancellation, and status assertions. |
+| B-107 | Moved the existing desktop `SearchModal` out of the sticky, backdrop-filtered header and rendered it as the header's fragment sibling. The existing fixed backdrop can now cover the full viewport, so the real click at `(4, 700)` can close Search and let the existing cleanup restore body scrolling and focus to the exact header Search button. The trigger name, `searchOpen` ownership, shared dialog behavior, mobile Search, test semantics, copy, and visuals remain unchanged. |
 
-Review result: `.ai-team/REVIEW.md` starts with `STATUS: PASS`; zero `THIS ROUND` items failed, so no developer remediation round was required.
+PM review: `.ai-team/REVIEW.md` begins with `STATUS: PASS`; B-107 passed and zero `THIS ROUND` items failed. No developer remediation round was required.
 
-## Skipped or not executed
+## Items skipped and why
 
 - No `THIS ROUND` implementation item was skipped.
-- Playwright/API browser execution was not run because this sandbox cannot provide the required local process/listen environment. This is a verification limitation, not a waived acceptance check.
-- Docker-backed migration and Supabase verification were not run because the sandbox cannot access the Docker socket.
-- `npm run build` with the default Turbopack path was blocked when Turbopack/PostCSS attempted to bind an internal process port (`EPERM`). The webpack production-build path passed, so this is recorded as a sandbox limitation rather than an application build failure.
-- No new feature, UX, SEO, merchandising, promotion, price, shipping, returns-policy, or privacy-copy work was attempted because `.ai-team/TASK.md` restricted this run to local-suite remediation.
-
-## Verification status
-
-| Check | Status |
-|---|---|
-| `npm run lint` | PASS |
-| `npx tsc --noEmit` | PASS |
-| `npm run test:unit` | PASS — 14/14 |
-| `VERCEL_ENV=preview npx next build --webpack` | PASS — all 46 static pages |
-| `npx playwright test --list` | PASS — 238 tests discovered |
-| `git diff --check` | PASS |
-| `npm run build` | BLOCKED by sandbox process-port restrictions; rerun locally |
-| Playwright execution | NOT RUN in sandbox; rerun locally |
-| `npm run test:migrations` | BLOCKED by sandbox Docker-socket restrictions; rerun locally |
-
-### Required local reruns
-
-With Docker running, Supabase CLI installed, dependencies installed, and Chromium installed (`npx playwright install chromium`), run:
-
-```bash
-npm run test:db:start
-npx playwright test tests/api/gift-card.spec.ts tests/e2e/account.spec.ts tests/e2e/remediation.spec.ts tests/e2e/shopping.spec.ts tests/e2e/orders.spec.ts
-npm run test:e2e
-npm run test:migrations
-npm run build
-npm run test:db:stop
-```
-
-The five explicitly required test files are:
-
-1. `tests/api/gift-card.spec.ts`
-2. `tests/e2e/account.spec.ts`
-3. `tests/e2e/remediation.spec.ts`
-4. `tests/e2e/shopping.spec.ts`
-5. `tests/e2e/orders.spec.ts`
-
-If a prior E2E server is still using port 3100 or stale output is reused, stop that process and remove the stale `.next-e2e/` output before rerunning. Always use the local test configuration in `tests/e2e.env`; the Playwright setup rejects non-local Supabase URLs.
+- Targeted Playwright execution was not performed because `.ai-team/TASK.md` explicitly prohibits E2E execution in this sandbox. This is pending local verification, not a waived acceptance check.
+- No feature, UX restyling, SEO, merchandising, promotion, pricing, shipping, returns-policy, privacy-copy, shared-dialog, mobile-Search, or test change was attempted because the owner authorized only B-107.
 
 ## Remaining backlog for the next run
 
-1. Complete the local verification above. Any failure from the five targeted files or full suite should be treated as the first priority and fixed without weakening assertions.
-2. The former storefront recommendations and historical UX/design candidates remain outside this run. With a new owner-approved `.ai-team/TASK.md`, reassess them against the then-current code before selecting work; do not assume the historical notes are still unresolved.
-3. Deferred candidate groups include shared patterns S-01–S-03, historical UX-001–UX-003, and next-run concepts N-01–N-04 (gallery inspection, mobile navigation consolidation, account navigation/safe destructive actions, and hero accessibility/early trust).
-4. Promotion, pricing, shipping, returns-policy, privacy-copy, feature, SEO, and merchandising changes still require explicit future authorization.
+- There are no unimplemented items in the finalized backlog; B-107 was the only selected item.
+- First priority is the required local browser verification below. If it fails, fix the production behavior without weakening, skipping, or deleting the existing assertions.
+- Any further product work requires a new owner-approved `.ai-team/TASK.md` and a fresh audit against the then-current code. This run intentionally selected no deferred product items.
 
-## Preview locally
+## Build and test status
 
-From the repository root:
+| Check | Status | Detail |
+|---|---|---|
+| `npm run lint` | PASS | ESLint exited 0. |
+| `npx tsc --noEmit` | PASS | TypeScript exited 0 with no diagnostics. |
+| `npm run test:unit` | PASS | 14 passed, 0 failed. The Node-only run emitted expected Zustand unavailable-storage diagnostics. |
+| `npm run build` | SANDBOX BLOCKED | Next.js 16.2.7 Turbopack reached CSS processing, then the sandbox denied an internal process port bind with `Operation not permitted`. This is an environment restriction rather than an application compile failure. Rerun the default build locally. |
+| `VERCEL_ENV=preview npx next build --webpack` | PASS | Production compilation, TypeScript, page-data collection, and all 46 static pages completed successfully. |
+| `npx playwright test tests/e2e/remediation.spec.ts --project=e2e-chrome` | LOCAL-ONLY / NOT RUN | Required local check per `.ai-team/TASK.md`. It covers the Search backdrop click, focus return, body-scroll restoration, subsequent overlay checks, and reduced-motion behavior. |
+| `git diff --check` | NON-BLOCKING DOC WARNING | Reports Markdown trailing spaces used as hard line breaks in PM/UX audit documents and one final blank line in `UX_AUDIT.md`; no application defect is indicated. |
+
+### Required local verification
+
+From the repository root, with dependencies and the existing test environment available, run exactly:
+
+```bash
+npx playwright test tests/e2e/remediation.spec.ts --project=e2e-chrome
+npm run build
+```
+
+The required test file for this run is exactly `tests/e2e/remediation.spec.ts`. A passing result closes the only remaining verification item.
+
+## Preview the change locally
+
+For the normal development preview:
 
 ```bash
 npm install
 npm run dev
 ```
 
-Open <http://localhost:3000>. The development server uses the project's existing environment configuration; optional AI Fit Preview functionality additionally requires the Hugging Face variables documented in `README.md` and a server restart after editing `.env.local`.
+Open <http://localhost:3000>. At a desktop viewport (the regression was recorded at 1280×720), select the header **Search** button, then click the backdrop near the lower-left corner. Search should close, page scrolling should be restored, and keyboard focus should return to the same header Search button. Also confirm Escape and the close button still dismiss Search.
 
-For a production-style local preview after the required build rerun:
+For a production-style preview using the build path verified in this environment:
 
 ```bash
-VERCEL_ENV=preview npm run build
+VERCEL_ENV=preview npx next build --webpack
 npm run start
 ```
 
-Then open <http://localhost:3000>. To inspect the implemented behavior, sign in and open the account menu, exercise product option/availability states and the Size Guide, sort a collection, retry a failed newsletter submission in the E2E fixture, validate malformed cart quantities through the API tests, and complete the return-request flow through its durable `Return Started` confirmation.
+Open <http://localhost:3000>. The project uses its existing `.env.local`; the optional AI Fit Preview variables are documented in `README.md` and are unrelated to B-107.
