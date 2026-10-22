@@ -12,12 +12,17 @@
     "test:security": "playwright test tests/api/security.spec.ts",
     "test:security:strict": "STRICT=1 playwright test tests/api/security.spec.ts",
     "test:e2e": "playwright test",
-    "test:report": "playwright show-report"
+    "test:report": "playwright show-report",
+    "test:api": "playwright test --project=api",
+    "test:unit": "node --import tsx --test tests/unit/*.test.ts",
+    "test:migrations": "python3 tests/migrations/verify.py"
   },
   "dependencies": {
     "@shopify/hydrogen-react": "^2026.4.2",
     "@supabase/ssr": "^0.10.3",
     "@supabase/supabase-js": "^2.107.0",
+    "@upstash/ratelimit": "^2.2.0",
+    "@upstash/redis": "^1.39.0",
     "embla-carousel-autoplay": "^8.6.0",
     "embla-carousel-react": "^8.6.0",
     "framer-motion": "^12.40.0",

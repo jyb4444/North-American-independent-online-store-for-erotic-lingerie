@@ -1,21 +1,15 @@
+import crypto from 'node:crypto';
 /**
  * SEC-01 … SEC-08 — database permission (RLS) and auth-boundary tests.
  * See docs/testing/TEST_PLAN.md §0 and §3.2.
  *
- * Every test asserts the SECURE behaviour. Tests for defects that are known to exist today are
- * wrapped with `knownDefect()` (Playwright `test.fail`), so the suite stays green while the bug
- * exists and turns red the moment it is fixed — at which point delete the `knownDefect()` line.
- *
- * Run with STRICT=1 to disable the wrapping and see the real assertion failures.
+ * Every test asserts the SECURE behaviour; "control" tests prove the legitimate feature
+ * behind each locked-down path still works. Mark newly found, not-yet-fixed defects with
+ * knownDefect() from ../helpers/known-defect.
  */
 import { expect, test } from '@playwright/test';
-import { admin, anon, asUser, pkceCallbackCode, sessionCookieHeader, signShopifyWebhook } from '../helpers/supabase';
+import { admin, anon, asUser, pkceCallbackCode, sessionCookieHeader, signShopifyWebhook, TEST_PASSWORD } from '../helpers/supabase';
 import { SEED, USERS, userIdFor } from '../helpers/seed';
-
-function knownDefect(defectId: string, summary: string) {
-  test.info().annotations.push({ type: 'known-defect', description: `${defectId}: ${summary}` });
-  test.fail(!process.env.STRICT, `${defectId}: ${summary}`);
-}
 
 let aliceId: string;
 let bobId: string;
@@ -32,14 +26,12 @@ test.beforeAll(async () => {
 // ─── SEC-01 ──────────────────────────────────────────────────────────────────
 test.describe('SEC-01 gift cards', () => {
   test('anonymous visitors cannot list gift cards with the public anon key', async () => {
-    knownDefect('D01', 'gift_cards SELECT policy is USING (true)');
 
     const { data } = await anon().from('gift_cards').select('code, balance, recipient_email');
     expect(data ?? [], 'gift card codes/balances are exposed to anonymous users').toEqual([]);
   });
 
   test('signed-in users cannot list other people\'s gift cards', async () => {
-    knownDefect('D01', 'gift_cards SELECT policy is USING (true)');
 
     const alice = await asUser(USERS.alice);
     const { data } = await alice.from('gift_cards').select('code').eq('code', SEED.giftCardCode);
@@ -62,7 +54,6 @@ test.describe('SEC-02 membership tier', () => {
   test.afterAll(resetMembership);
 
   test('a user cannot raise their own tier/points by writing to the table directly', async () => {
-    knownDefect('D02', 'memberships UPDATE policy does not restrict columns');
 
     const alice = await asUser(USERS.alice);
     await alice.from('memberships').update({ tier: 'gold', points: 999_999, total_spent: 10_000 }).eq('user_id', aliceId);
@@ -71,7 +62,6 @@ test.describe('SEC-02 membership tier', () => {
   });
 
   test('POST /api/membership cannot be used to set points or spend', async ({ request }) => {
-    knownDefect('D02', '/api/membership trusts client-supplied points/total_spent');
 
     await request.post('/api/membership', {
       headers: { cookie: await sessionCookieHeader(USERS.alice) },
@@ -79,6 +69,12 @@ test.describe('SEC-02 membership tier', () => {
     });
 
     expect(await aliceMembership()).toEqual({ tier: 'bronze', points: 0, total_spent: 0 });
+  });
+
+  test('control: a user can still read their own membership', async ({ request }) => {
+    const res = await request.get('/api/membership', { headers: { cookie: await sessionCookieHeader(USERS.alice) } });
+    expect(res.status()).toBe(200);
+    expect(await res.json()).toMatchObject({ tier: 'bronze', points: 0 });
   });
 
   test('GET /api/membership requires sign-in', async ({ request }) => {
@@ -90,7 +86,6 @@ test.describe('SEC-02 membership tier', () => {
 // ─── SEC-03 ──────────────────────────────────────────────────────────────────
 test.describe('SEC-03 review moderation', () => {
   test('a user cannot insert a pre-approved review impersonating someone else', async () => {
-    knownDefect('D03', 'reviews INSERT policy only checks auth.role() = authenticated');
 
     const alice = await asUser(USERS.alice);
     const { data: inserted, error } = await alice
@@ -118,6 +113,24 @@ test.describe('SEC-03 review moderation', () => {
       .single();
     await admin().from('reviews').delete().eq('id', inserted!.id);
     expect(stored).toEqual({ approved: false, verified_purchase: false, user_id: aliceId });
+  });
+
+  test('control: a signed-in user can still submit a review through the API, pending moderation', async ({ request }) => {
+    const res = await request.post('/api/reviews', {
+      headers: { cookie: await sessionCookieHeader(USERS.alice) },
+      data: { product_id: SEED.productId, product_handle: 'e2e-product', rating: 4, body_text: 'Lovely fabric, true to size.' },
+    });
+    expect(res.status(), await res.text()).toBe(200);
+    const { review } = await res.json();
+    expect(review).toMatchObject({ pending: true, rating: 4 });
+
+    const { data: stored } = await admin()
+      .from('reviews')
+      .select('approved, verified_purchase, user_id, nickname')
+      .eq('id', review.id)
+      .single();
+    await admin().from('reviews').delete().eq('id', review.id);
+    expect(stored).toEqual({ approved: false, verified_purchase: false, user_id: aliceId, nickname: 'ali***@test.local' });
   });
 
   test('anonymous visitors cannot insert reviews', async () => {
@@ -170,18 +183,29 @@ test.describe('SEC-04 cross-user reads', () => {
   });
 
   test('Alice cannot read Bob\'s order items or return items through joins', async () => {
+    const db = admin();
+    const { data: bobOrder } = await db.from('orders').select('id').eq('shopify_order_id', SEED.bobOrderShopifyId).single();
+    const { data: bobReturn } = await db.from('return_requests').select('id').eq('order_id', bobOrder!.id).single();
+
     const alice = await asUser(USERS.alice);
-    const { data: items } = await alice.from('order_items').select('id, title');
-    const { data: returnItems } = await alice.from('return_request_items').select('id');
+    const { data: items } = await alice.from('order_items').select('id').eq('order_id', bobOrder!.id);
+    const { data: returnItems } = await alice.from('return_request_items').select('id').eq('return_request_id', bobReturn!.id);
     expect(items ?? []).toEqual([]);
     expect(returnItems ?? []).toEqual([]);
   });
 
   test('anonymous visitors cannot read reviewers\' private email/phone on approved reviews', async () => {
-    knownDefect('D33', 'reviews SELECT policy exposes every column, including the private `email` contact');
 
     const { data } = await anon().from('reviews').select('email').eq('product_id', SEED.productId).eq('approved', true);
     expect((data ?? []).filter((review) => review.email)).toEqual([]);
+  });
+
+  test('control: the public reviews API still returns approved reviews, without contact details', async ({ request }) => {
+    const res = await request.get(`/api/reviews?product_id=${SEED.productId}`);
+    expect(res.status()).toBe(200);
+    const { reviews } = await res.json();
+    expect(reviews.map((review: { body: string }) => review.body)).toContain('Bob public approved review text');
+    for (const review of reviews) expect(review).not.toHaveProperty('email');
   });
 
   test('anonymous visitors cannot read orders, shipments or addresses', async () => {
@@ -278,7 +302,6 @@ test.describe('SEC-06 /auth/callback redirect target', () => {
 
   for (const next of ['@evil.example', '.evil.example']) {
     test(`next=${next} must not redirect off-site`, async ({ request, baseURL }) => {
-      knownDefect('D06', 'callback builds `${origin}${next}` without validating next');
 
       const location = await callbackLocation(baseURL!, request, next);
       expect(location.host).toBe(new URL(baseURL!).host);
@@ -303,7 +326,7 @@ test.describe('SEC-07 order ownership', () => {
     const res = await request.post('/api/shopify/webhook', {
       headers: {
         'content-type': 'application/json',
-        'x-shopify-topic': 'orders/create',
+        'x-shopify-shop-domain': 'e2e-store.myshopify.com', 'x-shopify-event-id': crypto.randomUUID(), 'x-shopify-topic': 'orders/create',
         'x-shopify-hmac-sha256': signShopifyWebhook(body),
       },
       data: body,
@@ -320,14 +343,22 @@ test.describe('SEC-07 order ownership', () => {
 
   test('webhook rejects requests with a bad signature', async ({ request }) => {
     const res = await request.post('/api/shopify/webhook', {
-      headers: { 'x-shopify-topic': 'orders/create', 'x-shopify-hmac-sha256': 'bogus' },
+      headers: { 'x-shopify-shop-domain': 'e2e-store.myshopify.com', 'x-shopify-event-id': crypto.randomUUID(), 'x-shopify-topic': 'orders/create', 'x-shopify-hmac-sha256': 'bogus' },
       data: '{}',
     });
     expect(res.status()).toBe(401);
   });
 
+  test('control: a user can still edit their display name', async () => {
+    const mallory = await asUser(USERS.mallory);
+    const { error } = await mallory.from('profiles').update({ first_name: 'Mal', last_name: 'Lory' }).eq('id', malloryId);
+    expect(error).toBeNull();
+
+    const { data } = await admin().from('profiles').select('first_name, last_name').eq('id', malloryId).single();
+    expect(data).toEqual({ first_name: 'Mal', last_name: 'Lory' });
+  });
+
   test('a user cannot change the email stored on their profile', async () => {
-    knownDefect('D07', 'profiles UPDATE policy lets users rewrite profiles.email');
 
     const mallory = await asUser(USERS.mallory);
     await mallory.from('profiles').update({ email: 'victim-guest@test.local' }).eq('id', malloryId);
@@ -337,7 +368,6 @@ test.describe('SEC-07 order ownership', () => {
   });
 
   test('a guest order is not assigned to a user who spoofed their profile email', async ({ request }) => {
-    knownDefect('D07', 'webhook matches orders to accounts via user-editable profiles.email');
 
     const mallory = await asUser(USERS.mallory);
     await mallory.from('profiles').update({ email: 'victim-guest@test.local' }).eq('id', malloryId);
@@ -346,7 +376,6 @@ test.describe('SEC-07 order ownership', () => {
   });
 
   test('order emails are matched literally, not as ILIKE patterns', async ({ request }) => {
-    knownDefect('D07', '`_` in an order email acts as an ILIKE wildcard');
 
     // No account exists for a_b@test.local, but `_` matches the "x" in axb@test.local.
     expect(await sendOrderWebhook(request, 'a_b@test.local')).toBeNull();
@@ -366,16 +395,15 @@ test.describe('SEC-08 referral codes', () => {
   });
 
   test('an anonymous caller cannot inflate a referral code\'s use count', async ({ request }) => {
-    knownDefect('D08', 'POST /api/referral has no auth, no rate limit and no per-user dedupe');
 
+    const before = await bobReferralUses();
     for (let i = 0; i < 20; i++) {
       await request.post('/api/referral', { data: { code: SEED.bobReferralCode } });
     }
-    expect(await bobReferralUses()).toBeLessThanOrEqual(1);
+    expect(await bobReferralUses()).toBe(before);
   });
 
   test('a user cannot create their own referral with preset uses/rewards', async () => {
-    knownDefect('D08', 'referrals INSERT policy lets users set uses and rewards_earned');
 
     const alice = await asUser(USERS.alice);
     const { error } = await alice
@@ -385,6 +413,51 @@ test.describe('SEC-08 referral codes', () => {
     if (error) return;
     const { data } = await admin().from('referrals').select('uses, rewards_earned').eq('referrer_id', aliceId).single();
     expect(data).toEqual({ uses: 0, rewards_earned: 0 });
+  });
+
+  test('control: GET /api/referral still creates a code for the signed-in user, starting at zero', async ({ request }) => {
+    const headers = { cookie: await sessionCookieHeader(USERS.alice) };
+    const first = await request.get('/api/referral', { headers });
+    expect(first.status()).toBe(200);
+    const created = await first.json();
+    expect(created).toMatchObject({ uses: 0, rewards_earned: 0 });
+    expect(created.code).toMatch(/^SL-[A-Z0-9]{6}-[A-Z0-9]{4}$/);
+
+    const second = await (await request.get('/api/referral', { headers })).json();
+    expect(second.code).toBe(created.code);
+  });
+
+  test('control: a confirmed new account credits the referral exactly once', async ({ request, baseURL }) => {
+    await admin().from('referrals').update({ uses: 0 }).eq('code', SEED.bobReferralCode);
+    const { data: created, error } = await admin().auth.admin.createUser({
+      email: USERS.newbie,
+      password: TEST_PASSWORD,
+      email_confirm: true,
+      user_metadata: { referral_code: SEED.bobReferralCode.toLowerCase() },
+    });
+    expect(error).toBeNull();
+
+    for (let i = 0; i < 2; i++) {
+      const { code, cookieHeader } = await pkceCallbackCode(USERS.newbie, baseURL!);
+      const res = await request.get(`/auth/callback?code=${encodeURIComponent(code)}`, {
+        headers: { cookie: cookieHeader },
+        maxRedirects: 0,
+      });
+      expect(res.headers().location).not.toContain('auth_callback_failed');
+    }
+    await admin().auth.admin.deleteUser(created.user!.id);
+
+    expect(await bobReferralUses()).toBe(1);
+  });
+
+  test('a user cannot redeem their own referral code', async ({ request, baseURL }) => {
+    await admin().from('referrals').update({ uses: 0 }).eq('code', SEED.bobReferralCode);
+    await admin().auth.admin.updateUserById(bobId, { user_metadata: { referral_code: SEED.bobReferralCode } });
+
+    const { code, cookieHeader } = await pkceCallbackCode(USERS.bob, baseURL!);
+    await request.get(`/auth/callback?code=${encodeURIComponent(code)}`, { headers: { cookie: cookieHeader }, maxRedirects: 0 });
+
+    expect(await bobReferralUses()).toBe(0);
   });
 
   test('GET /api/referral requires sign-in', async ({ request }) => {

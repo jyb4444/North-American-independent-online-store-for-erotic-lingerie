@@ -11,6 +11,8 @@
 
 ### P0 —— 安全 / 资损（上线前必须修）
 
+> **修复状态（2026-10-10，仅在本地完成，尚未部署到线上）：** D01、D02、D03、D06、D07、D08、D33 已通过迁移 `20261010000000_security_hardening.sql` 和对应 API 的改动修复，D19 也随 D07 一并修复。SEC-01~SEC-08 共 43 个测试在 `STRICT=1` 下全部通过。D09（邮件注入 / 钓鱼中继）与 D22（Newsletter 失败仍提示成功）已修复，由 `tests/api/email-injection.spec.ts`（9 个测试）覆盖。D04、D05 已改为使用 Shopify 自带的礼品卡：购买走 Shopify 结账，收件人信息通过官方文档中的礼品卡 line item properties 传递；兑换时把 `giftCardCodes` 传给 Shopify，并以 `appliedGiftCards` 为准。自建的 `/api/gift-card` 已删除。由 `tests/api/gift-card.spec.ts`（15 个测试）和 `tests/e2e/gift-card-cart.spec.ts`（2 个浏览器测试）覆盖，Shopify 由 `tests/mocks/shopify-storefront.ts` 模拟。**上线前需要在真实的 Shopify 开发店铺上手工验证一次：** ① 礼品卡商品已发布到 Headless 渠道；② 通过 Storefront API 传递的收件人属性确实会让 Shopify 把礼品卡发到收件人邮箱；③ 无效的礼品卡码确实不会出现在 `appliedGiftCards` 里。
+
 | ID | 问题 | 位置 | 对应用例 |
 |---|---|---|---|
 | D01 | `gift_cards` 的 SELECT 策略是 `USING (true)`：任何人用公开的 anon key 直接 `select *` 就能拿到**所有礼品卡 code、余额、收件人邮箱** | [complete_schema.sql:276](../../supabase/migrations/20260613_complete_schema.sql#L276) | SEC-01 |
@@ -23,6 +25,62 @@
 | D08 | `POST /api/referral` 无鉴权、无限流、可对任意 code 无限 `uses+1`；用户还能直接 INSERT 自己的 referral 行并自填 `uses/rewards_earned` | [referral/route.ts:41](../../src/app/api/referral/route.ts#L41)、[complete_schema.sql:308](../../supabase/migrations/20260613_complete_schema.sql#L308) | SEC-08 |
 | D33 | `reviews` 的 SELECT 策略对已审核评论开放**所有列**：任何人用 anon key 可读出每位评论者的私密联系方式（`email` 列存的是邮箱或手机号）。由 SEC-04 自动化测试发现 | [complete_schema.sql:154](../../supabase/migrations/20260613_complete_schema.sql#L154) | SEC-04 |
 | D09 | 邮件 HTML 注入 / 钓鱼中继：contact、gift-card、restock 等模板直接拼接用户输入（name/message/sender_name）；`/api/contact` 会给**任意邮箱**发送带攻击者内容的品牌确认邮件；`/api/newsletter` 完全无限流 | [email.ts](../../src/lib/email.ts)、[gift-card/route.ts:66-83](../../src/app/api/gift-card/route.ts#L66)、[newsletter/route.ts](../../src/app/api/newsletter/route.ts) | SEC-09 |
+
+### 第二轮修复（2026-10-14）
+
+以下缺陷均已在本地修复，并由 `tests/api/fixes.spec.ts`、`tests/e2e/fixes.spec.ts` 和 `tests/e2e/account.spec.ts` 覆盖。全部 193 个测试连续两次通过；对 D11、D12、D18 做过变异测试（临时撤销修复后，对应测试确实失败）。
+
+| 缺陷 | 修复方式 |
+|---|---|
+| D10 | 定时任务同时接受 `Authorization: Bearer`（Vercel Cron 实际发送的头）和 `x-cron-secret`，并用定长比较 |
+| D11 | 开始结账时不再清空购物袋；记录 Shopify cart ID，回到网站时查询该 cart，确认已转成订单才清空 |
+| D12 | 退出登录时清空本机购物袋；云端副本保留，下次登录时恢复 |
+| D13 | 登录（含 Google）后回到 `redirectTo` 指定的页面；已登录用户访问 `/login` 也会跳回原页面。跳转目标统一经过 `safeRedirectPath` 校验 |
+| D14 | 欢迎邮件只发一次，以用户不可修改的 `app_metadata.welcome_email_sent` 作为标记 |
+| D15 | 退货请求校验：数量必须是正整数；同一请求内不能重复列出同一件商品；各进行中请求的累计数量不超过购买数量；原因、诉求、商品状态必须是合法枚举；文本有长度上限；商品写入失败时回滚已创建的请求 |
+| D16 | 30 天退货期从签收日开始计算 |
+| D17 | 退货物流链接只接受 http(s)，页面上只渲染 http(s) 链接；照片路径必须位于用户自己的目录，签名时也会再过滤一次 |
+| D18 | 不再编造评分（Shopify 映射和内置目录均已清零）；商品页显示真实的已审核评论均分和条数，没有评论时显示 "No reviews yet"；库存改用 Shopify 的 `availableForSale`，未知数量时不显示虚假的稀缺提示 |
+| D20 | 新增 `/api/catalog` 和 `useCatalog()`。搜索、购物袋推荐、最近浏览、收藏移入购物袋都改用实时商品目录；收藏移入购物袋时选择有库存的款式，并使用当前价格 |
+| D23 | OAuth 设置工具默认关闭，需要设置 `SHOPIFY_OAUTH_SETUP_ENABLED=true` 才能使用；HMAC 长度不符时返回 401；去掉写死的 client ID 兜底；校验 shop 域名；页面输出做转义并加 noindex |
+| D24 | Webhook 收到坏 JSON 时返回 400 |
+| D25 | 年龄确认弹窗改为服务端渲染（不开 JS 也能看到，首屏不会闪出内容）；已验证的访客由 `<head>` 内联脚本在首次绘制前隐藏弹窗 |
+| D26 | 隐私政策如实说明：AI 预览会把身高范围、体型、肤色经服务器发给 Hugging Face；已登录用户的购物袋会保存在服务器；订单、退货、评论数据的处理方式 |
+| D27 | 新增 `robots.txt` 和 `sitemap.xml`；登录、账户、订单、退货、物流页设为 noindex |
+| D28 | logo 从 1.7 MB 压缩到 76 KB（256 px） |
+| D29 | 商品列表的 Shopify 请求改为缓存 5 分钟，单个商品仍然实时获取 |
+| D30 | 首单优惠弹窗在通过年龄确认后才出现；Newsletter 在有阻断式弹窗时等待 |
+| D31 | 新增全局错误页 `app/error.tsx` |
+| D32 | AI 预览先校验输入再调用服务：长度上限；拒绝涉及未成年人或露骨内容的描述；提示词中固定为成年模特 |
+| 无障碍 | 登录、个人资料、地址、联系表单的 label 都与输入框关联；`/login` 增加 h1；年龄确认和搜索面板加 dialog 角色；密码显示按钮和"设为默认地址"复选框补充可读名称 |
+
+**第三轮（2026-10-14）：**
+- **D21 已修复：** 配置了 Upstash（`UPSTASH_REDIS_REST_*` 或 Vercel 注入的 `KV_REST_API_*`）后，限流在所有实例间共享；未配置时退回内存计数；Upstash 不可达或超时时同样退回内存计数，不会放行。由 `tests/api/rate-limit.spec.ts` 用 serverless-redis-http 验证。
+- **D40 已修复：** 推荐奖励改为 Shopify 折扣码（单次使用、不过期，默认 $10 / 满 $30，可通过环境变量调整）：
+  - 新用户确认邮箱后，获得 welcome 折扣码；
+  - 被推荐人的第一笔订单付款后，推荐人获得 thanks 折扣码；
+  - 两类奖励都可重放、幂等，Shopify 创建失败会自动重试。
+  
+  由 `tests/api/referral-rewards.spec.ts` 覆盖。此外修复了推荐页分享链接指向不存在的 `/signup` 的问题。
+- **上线前需要配置：** 见 `docs/setup/upstash-and-shopify-discounts.md`。
+
+### E2E 全量运行发现的问题（2026-10-13）
+
+在本地测试环境跑全站 E2E（`npm run test:e2e`，158 个测试）时新发现以下问题，均已修复，并由测试覆盖：
+
+| ID | 问题 | 修复 | 覆盖测试 |
+|---|---|---|---|
+| D34 | 每个商品页的面包屑都链接到 `/collections/<分类>`（如 corset、panty、bodysuit），但这些集合页一律 404 | 目录中存在的商品分类视为合法集合（`getCollectionByHandle`） | smoke：内部链接检查 |
+| D35 | 首页轮播、购物车空状态、新手任务、每日奖励里的 `/products/lace-halter-babydoll-set` 指向不存在的商品（404） | 统一改用 `src/lib/featured.ts` 中的 `TRY_ON_PRODUCT_PATH` | smoke：内部链接检查 |
+| D36 | 顶部和底部导航的购物袋数量角标在加购后不更新（订阅的是函数引用，组件不会重新渲染） | 改为订阅商品数量 | shopping：加购旅程 |
+| D37 | 没有保存过购物车的已登录用户，每次加载页面都会收到 406，控制台报错（`.single()`） | 改为 `.maybeSingle()` | smoke：账户页 |
+| D38 | CSP 的 `connect-src` 写死为 `*.supabase.co` 和美区 PostHog，不跟随环境变量配置 | 从 `NEXT_PUBLIC_SUPABASE_URL` / `NEXT_PUBLIC_POSTHOG_HOST` 读取并加入 | 所有登录相关 E2E |
+| D39 | 无障碍：多个纯图标按钮没有可读名称（搜索、购物袋、数量加减、删除）；购物袋抽屉和搜索面板没有 `role="dialog"` | 已补 `aria-label` / `role="dialog"` | shopping |
+
+**仍未修复：**
+- **D13：** 登录后不会回到原来的页面。由 `account.spec.ts` 以 knownDefect 标记。
+- **无障碍：** 登录、个人资料、地址表单的 `<label>` 没有和输入框关联（缺少 `htmlFor`/`id`）；`/login` 页没有 `<h1>`。
+- **风险：** 搜索、购物车推荐、分类预览只使用内置的 `MOCK_PRODUCTS`，Shopify 里新增的商品不会出现在搜索结果中。
 
 ### P1 —— 功能缺陷
 

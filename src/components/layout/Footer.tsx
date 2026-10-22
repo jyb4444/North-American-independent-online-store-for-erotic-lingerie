@@ -78,7 +78,7 @@ export default function Footer() {
               About
             </p>
             <p className="text-xs leading-relaxed">
-              Premium intimate apparel with private fit guidance and saved style tools.
+              Premium intimate apparel with discreet shopping and curated essentials.
             </p>
             <div className="mt-6">
               <p className="mb-1 flex items-center gap-1.5 text-xs font-medium uppercase tracking-[0.2em] text-ivory-muted">
@@ -91,9 +91,7 @@ export default function Footer() {
           <div>
             <p className="mb-5 text-xs font-medium uppercase tracking-[0.3em] text-ivory-muted">Shop</p>
             <ul className="space-y-2.5 text-xs">
-              {[['New Arrivals', '/collections/new-arrivals'], ['Bestsellers', '/collections/bestsellers'],
-                ['Babydoll', '/collections/babydoll'], ['Bodysuits', '/collections/bodysuits'],
-                ['Plus Size', '/collections/plus-size']].map(([label, href]) => (
+              {[['Shop ALL', '/collections/all'], ['SALES', '/sale'], ['Hosiery', '/collections/hosiery']].map(([label, href]) => (
                 <li key={label}>
                   <Link href={href} className="transition hover:text-gold-400">{label}</Link>
                 </li>
@@ -106,7 +104,7 @@ export default function Footer() {
             <ul className="space-y-2.5 text-xs">
               {[['Size Guide', '/pages/size-guide'], ['Fulfillment Notes', '/pages/shipping'],
                 ['Returns', '/pages/returns'], ['FAQ', '/pages/faq'],
-                ['Contact Us', '/pages/contact']].map(([label, href]) => (
+                ['Track Order', '/track'], ['Contact Us', '/pages/contact']].map(([label, href]) => (
                 <li key={label}>
                   <Link href={href} className="transition hover:text-gold-400">{label}</Link>
                 </li>
@@ -117,8 +115,9 @@ export default function Footer() {
           <div>
             <p className="mb-5 text-xs font-medium uppercase tracking-[0.3em] text-ivory-muted">Account</p>
             <ul className="space-y-2.5 text-xs">
-              {[['My Account', '/account'], ['Private Activity', '/account/orders'],
-                ['Style Tools', '/account/membership'],
+              {[['My Account', '/account'], ['Order History', '/account/orders'],
+                ['Return Items', '/returns'],
+                ['Track Package', '/track'],
                 ['Gift Cards', '/pages/gift-card'],
                 ['Referral Program', '/pages/referral']].map(([label, href]) => (
                 <li key={label}>

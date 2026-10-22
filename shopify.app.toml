@@ -1,0 +1,15 @@
+client_id = "e2b7f2b91406682d2d58daa1ae8b098d"
+name = "Self Love"
+application_url = "http://localhost:3000/api/shopify/oauth/start"
+embedded = false
+
+[auth]
+redirect_urls = [
+  "http://localhost:3000/api/shopify/oauth/callback"
+]
+
+[access_scopes]
+scopes = "read_orders,write_orders,read_products,write_products,read_discounts,write_discounts"
+
+[webhooks]
+api_version = "2026-04"

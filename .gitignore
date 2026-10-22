@@ -55,3 +55,6 @@ next-env.d.ts
 /test-results/
 /playwright-report/
 /tests/.auth/
+/.e2e-outbox/
+
+/.next-e2e-legacy/

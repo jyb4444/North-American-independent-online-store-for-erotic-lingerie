@@ -1,8 +1,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { parseEnv } from 'node:util';
-import { defineConfig } from '@playwright/test';
+import { defineConfig, devices } from '@playwright/test';
 
+const legacy = process.env.E2E_SCHEMA_MODE === 'legacy';
 const PORT = 3100;
 const BASE_URL = `http://localhost:${PORT}`;
 
@@ -18,6 +19,7 @@ if (fs.existsSync(localEnvPath)) {
   }
 }
 
+if (legacy) testEnv.REFERRAL_REWARDS_ENABLED = 'false';
 Object.assign(process.env, testEnv);
 
 if (!/^http:\/\/(127\.0\.0\.1|localhost):/.test(testEnv.NEXT_PUBLIC_SUPABASE_URL ?? '')) {
@@ -26,7 +28,7 @@ if (!/^http:\/\/(127\.0\.0\.1|localhost):/.test(testEnv.NEXT_PUBLIC_SUPABASE_URL
 
 export default defineConfig({
   testDir: 'tests',
-  testMatch: ['api/**/*.spec.ts', 'e2e/**/*.spec.ts'],
+  testMatch: legacy ? ['api/compatibility.spec.ts'] : ['api/**/*.spec.ts', 'e2e/**/*.spec.ts'],
   globalSetup: './tests/global-setup.ts',
   // All specs share one local database; run serially until specs get their own data sets.
   fullyParallel: false,
@@ -43,16 +45,30 @@ export default defineConfig({
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
   },
-  projects: [
+  projects: legacy ? [{ name: 'legacy', testMatch: 'api/compatibility.spec.ts' }] : [
     { name: 'api', testMatch: 'api/**/*.spec.ts' },
+    { name: 'e2e-chrome', testMatch: 'e2e/**/*.spec.ts', testIgnore: 'e2e/mobile.spec.ts', use: { ...devices['Desktop Chrome'] } },
+    { name: 'e2e-mobile', testMatch: 'e2e/mobile.spec.ts', use: { ...devices['Pixel 7'] } },
   ],
-  webServer: {
-    command: `npx next build && npx next start -p ${PORT}`,
-    url: BASE_URL,
-    env: { ...testEnv, NEXT_DIST_DIR: '.next-e2e', NEXT_TELEMETRY_DISABLED: '1' },
-    timeout: 300_000,
-    reuseExistingServer: !process.env.CI,
-    stdout: 'ignore',
-    stderr: 'pipe',
-  },
+  webServer: [
+    {
+      // Local stand-in for the Shopify Storefront API (see tests/mocks/shopify-storefront.ts).
+      command: 'npx tsx tests/mocks/shopify-storefront.ts',
+      url: 'http://127.0.0.1:3199/__health',
+      timeout: 30_000,
+      // Never attach tests to a manually started process with unknown credentials/state.
+      reuseExistingServer: false,
+      stdout: 'ignore',
+      stderr: 'pipe',
+    },
+    {
+      command: `npx next build && npx next start -p ${PORT}`,
+      url: BASE_URL,
+      env: { ...testEnv, NEXT_DIST_DIR: legacy ? '.next-e2e-legacy' : '.next-e2e', NEXT_TELEMETRY_DISABLED: '1' },
+      timeout: 300_000,
+      reuseExistingServer: false,
+      stdout: 'ignore',
+      stderr: 'pipe',
+    },
+  ],
 });

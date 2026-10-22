@@ -69,14 +69,17 @@ ALTER TABLE shipments ENABLE ROW LEVEL SECURITY;
 ALTER TABLE shipment_events ENABLE ROW LEVEL SECURITY;
 ALTER TABLE notification_logs ENABLE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS "Users can read own orders" ON orders;
 CREATE POLICY "Users can read own orders"
   ON orders FOR SELECT
   USING (auth.uid() = user_id);
 
+DROP POLICY IF EXISTS "Service role manages orders" ON orders;
 CREATE POLICY "Service role manages orders"
   ON orders FOR ALL
   USING (auth.role() = 'service_role');
 
+DROP POLICY IF EXISTS "Users can read own shipments" ON shipments;
 CREATE POLICY "Users can read own shipments"
   ON shipments FOR SELECT
   USING (
@@ -87,10 +90,12 @@ CREATE POLICY "Users can read own shipments"
     )
   );
 
+DROP POLICY IF EXISTS "Service role manages shipments" ON shipments;
 CREATE POLICY "Service role manages shipments"
   ON shipments FOR ALL
   USING (auth.role() = 'service_role');
 
+DROP POLICY IF EXISTS "Users can read own shipment events" ON shipment_events;
 CREATE POLICY "Users can read own shipment events"
   ON shipment_events FOR SELECT
   USING (
@@ -103,10 +108,12 @@ CREATE POLICY "Users can read own shipment events"
     )
   );
 
+DROP POLICY IF EXISTS "Service role manages shipment events" ON shipment_events;
 CREATE POLICY "Service role manages shipment events"
   ON shipment_events FOR ALL
   USING (auth.role() = 'service_role');
 
+DROP POLICY IF EXISTS "Service role manages notification logs" ON notification_logs;
 CREATE POLICY "Service role manages notification logs"
   ON notification_logs FOR ALL
   USING (auth.role() = 'service_role');
