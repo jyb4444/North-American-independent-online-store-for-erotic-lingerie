@@ -116,7 +116,7 @@ test.describe('D25 / D30 age gate and pop-ups', () => {
     const context = await browser.newContext({ javaScriptEnabled: false });
     const page = await context.newPage();
     await page.goto('http://localhost:3100/products/bow-corset-garter-set');
-    await expect(page.getByRole('dialog', { name: 'Adults Only' })).toBeVisible();
+    await expect(page.getByRole('dialog', { name: 'This edit is for adults.' })).toBeVisible();
     await context.close();
   });
 
@@ -133,10 +133,10 @@ test.describe('D25 / D30 age gate and pop-ups', () => {
 
   test('the unimplemented first-order offer is not advertised', async ({ page }) => {
     await page.goto('/');
-    await expect(page.getByRole('dialog', { name: 'Adults Only' })).toBeVisible();
+    await expect(page.getByRole('dialog', { name: 'This edit is for adults.' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Close first free offer' })).toHaveCount(0);
 
-    await page.getByRole('button', { name: 'I am 18 or older — Enter' }).click();
+    await page.getByRole('button', { name: 'I am 18 or older — enter Self Love' }).click();
     await expect(page.getByRole('button', { name: 'Close first free offer' })).toHaveCount(0);
     await expect(page.getByText('Your first style is free')).toHaveCount(0);
   });

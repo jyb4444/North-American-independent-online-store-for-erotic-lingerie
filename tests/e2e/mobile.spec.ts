@@ -26,3 +26,28 @@ test('the product page sticky bar adds to bag', async ({ page }) => {
   await main.getByRole('button', { name: 'Add to Bag' }).last().click();
   await expect(page.getByRole('button', { name: 'Go to checkout' })).toBeVisible();
 });
+
+test('collection filter sheet combines merchant size and color, announces results, removes chips, and clears a zero-result state', async ({ page }) => {
+  await page.goto('/collections/all');
+  const trigger = page.getByRole('button', { name: /^Filter/ });
+  await trigger.click();
+  const sheet = page.getByRole('dialog', { name: 'Filter products' });
+  await expect(sheet.getByRole('button', { name: 'Close filters' })).toBeFocused();
+  await sheet.getByLabel('Size').selectOption('M');
+  await sheet.getByRole('button', { name: 'Black', exact: true }).click();
+  await expect(sheet.getByRole('button', { name: 'Black', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(sheet.getByRole('button', { name: /Show [1-9]\d* pieces/ })).toBeVisible();
+  await sheet.getByRole('button', { name: /Show [1-9]\d* pieces/ }).click();
+  await expect(page.locator('p[aria-live="polite"]').first()).toHaveText(/[1-9]\d* pieces/);
+  await page.getByRole('button', { name: /^Sort products:/ }).click();
+  await page.getByRole('option', { name: 'Price: High to Low' }).click();
+  await page.getByRole('button', { name: 'Remove Size: M filter' }).click();
+  await page.getByRole('button', { name: 'Remove Color: Black filter' }).click();
+  await trigger.click();
+  await sheet.getByLabel(/Minimum price in/).fill('999999');
+  await expect(sheet.getByRole('button', { name: 'Show 0 pieces' })).toBeVisible();
+  await sheet.getByRole('button', { name: 'Clear all', exact: true }).click();
+  await expect(sheet.getByRole('button', { name: /Show [1-9]\d* pieces/ })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(trigger).toBeFocused();
+});
