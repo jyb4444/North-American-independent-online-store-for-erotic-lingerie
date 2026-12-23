@@ -33,9 +33,9 @@ export default function Header() {
   const [user, setUser] = useState<SupabaseUser | null>(null);
   const userMenuRef = useRef<HTMLDivElement>(null);
   const navItems = [
-    { href: '/collections/all', label: 'Shop ALL' },
-    { href: '/sale', label: 'SALES', highlight: true },
+    { href: '/collections/all', label: 'The edit' },
     { href: '/collections/hosiery', label: 'Hosiery' },
+    { href: '/sale', label: 'Private sale', highlight: true },
   ];
 
   useEffect(() => {
@@ -86,11 +86,11 @@ export default function Header() {
 
   return (
     <>
-    <header className="sticky top-0 z-50 border-b border-gold-600/20 bg-wine-950/90 backdrop-blur-md">
-      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6">
+    <header className="sticky top-0 z-50 bg-wine-950">
+      <div className="mx-auto flex h-[72px] max-w-[1440px] items-center justify-between px-4 sm:px-6 lg:px-8">
 
         {/* Logo */}
-        <Link href="/" className="flex items-center gap-2">
+        <Link href="/" className="flex items-center gap-3" aria-label="Self Love home">
           <Image
             src="/logo.png"
             alt="Self Love"
@@ -99,19 +99,19 @@ export default function Header() {
             priority
             className="h-9 w-9 rounded-full object-cover"
           />
-          <span className="text-base font-semibold uppercase tracking-[0.16em] text-ivory">
+          <span className="font-serif text-lg font-medium tracking-[-0.02em] text-ivory">
             Self Love
           </span>
         </Link>
 
         {/* Desktop Nav */}
-        <nav className="hidden gap-7 md:flex">
+        <nav className="hidden items-center gap-8 md:flex" aria-label="Primary navigation">
           {navItems.map((item) => (
             <Link
               key={item.href}
               href={item.href}
               aria-current={pathname === item.href ? 'page' : undefined}
-              className={`relative py-2 text-sm font-medium uppercase tracking-[0.1em] transition after:absolute after:inset-x-0 after:-bottom-1 after:h-px after:origin-center after:transition-transform ${
+              className={`relative py-2 text-sm font-medium transition-colors after:absolute after:inset-x-0 after:-bottom-1 after:h-0.5 after:origin-center after:transition-transform ${
                 pathname === item.href
                   ? item.highlight
                     ? 'text-crimson-400 after:scale-x-100 after:bg-crimson-400'
@@ -127,16 +127,16 @@ export default function Header() {
         </nav>
 
         {/* Icons */}
-        <div className="flex items-center gap-5">
-          <button onClick={() => setSearchOpen(true)} aria-label="Search" className="text-ivory-muted transition hover:text-gold-400">
-            <Search size={17} />
+        <div className="flex items-center gap-4 sm:gap-5">
+          <button onClick={() => setSearchOpen(true)} aria-label="Search" className="flex min-h-11 items-center gap-2 text-sm text-ivory-muted transition hover:text-crimson-600">
+            <Search size={18} /><span className="hidden lg:inline">Search</span>
           </button>
           <HeaderWishlistLink />
 
           {/* Not signed in */}
           {!user && (
             <Link href="/login"
-              className="flex items-center gap-1.5 text-sm font-medium uppercase tracking-[0.1em] text-ivory-muted transition hover:text-gold-400">
+              className="flex min-h-11 items-center gap-1.5 text-sm font-medium text-ivory-muted transition hover:text-crimson-600">
               <LogIn size={15} />
               <span className="hidden sm:inline">Sign In</span>
             </Link>
@@ -147,7 +147,7 @@ export default function Header() {
             <div ref={userMenuRef} className="relative">
               <button onClick={() => setUserMenuOpen((v) => !v)}
                 aria-label={`${displayName} account menu`} aria-expanded={userMenuOpen} aria-controls="account-menu"
-                className="flex items-center gap-2 text-ivory-muted transition hover:text-gold-400">
+                className="flex min-h-11 items-center gap-2 text-ivory-muted transition hover:text-crimson-600">
                 {avatarUrl ? (
                   <Image src={avatarUrl} alt={displayName} width={26} height={26}
                     className="rounded-full border border-gold-600/40" />
@@ -156,13 +156,13 @@ export default function Header() {
                     {displayName[0].toUpperCase()}
                   </div>
                 )}
-                <span className="hidden text-sm tracking-[0.08em] sm:inline">{displayName}</span>
+                <span className="hidden text-sm sm:inline">{displayName}</span>
               </button>
 
               {userMenuOpen && (
-                <div id="account-menu" className="absolute right-0 top-full mt-3 w-52 border border-gold-600/25 bg-wine-900 shadow-2xl">
+                <div id="account-menu" className="absolute right-0 top-full mt-3 w-56 border border-wine-700 bg-wine-950">
                   {/* User info */}
-                  <div className="border-b border-gold-600/15 px-4 py-3">
+                  <div className="bg-wine-900 px-4 py-3">
                     <p className="truncate text-sm font-medium text-ivory">{displayName}</p>
                     <p className="mt-0.5 truncate text-sm text-ivory-dim">{user.email}</p>
                   </div>
@@ -173,19 +173,19 @@ export default function Header() {
                       { href: '/account/orders', icon: Package, label: 'Order History' },
                       { href: '/track', icon: PackageSearch, label: 'Track Package' },
                     ].map(({ href, icon: Icon, label }) => (
-                      <Link key={href} href={href} onClick={() => setUserMenuOpen(false)}
+                      <Link key={href} href={href} prefetch={false} onClick={() => setUserMenuOpen(false)}
                         className="flex items-center gap-3 px-4 py-3 text-sm text-ivory-muted transition hover:bg-wine-800 hover:text-gold-400">
                         <Icon size={13} />
-                        <span className="uppercase tracking-widest">{label}</span>
+                        <span>{label}</span>
                       </Link>
                     ))}
                   </nav>
 
-                  <div className="border-t border-gold-600/15 py-1">
+                  <div className="bg-wine-900 py-1">
                     <button onClick={handleSignOut}
                       className="flex w-full items-center gap-3 px-4 py-3 text-sm text-ivory-dim transition hover:bg-wine-800 hover:text-crimson-400">
                       <LogOut size={13} />
-                      <span className="uppercase tracking-widest">Sign Out</span>
+                      <span>Sign out</span>
                     </button>
                   </div>
                 </div>
@@ -194,18 +194,26 @@ export default function Header() {
           )}
 
           {/* Cart */}
-          <button onClick={openCart} aria-label="Open bag" className="relative text-ivory-muted transition hover:text-gold-400">
-            <ShoppingBag size={17} />
+          <button
+            onClick={(event) => {
+              // Preserve a deterministic focus-return target for the bag dialog, including
+              // browsers whose mouse-click focus behavior follows the operating system.
+              event.currentTarget.focus();
+              openCart();
+            }}
+            aria-label="Open bag"
+            className="relative flex min-h-11 items-center gap-2 text-ivory-muted transition hover:text-crimson-600"
+          >
+            <ShoppingBag size={18} /><span className="hidden lg:inline text-sm">Bag</span>
             {mounted && itemCount > 0 && (
-              <span className="absolute -right-1.5 -top-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-gold-400 text-[10px] font-bold leading-none text-wine-950">
+              <span className="absolute -right-1.5 top-0 flex h-4 min-w-4 items-center justify-center rounded-full bg-crimson-600 px-1 text-[10px] font-bold text-white">
                 {itemCount}
               </span>
             )}
           </button>
 
           {/* Mobile toggle */}
-          <button className="text-ivory-muted transition hover:text-gold-400 md:hidden"
-            aria-label="Main menu" aria-expanded={mobileOpen} aria-controls="mobile-navigation"
+          <button className="flex h-11 w-11 items-center justify-center text-ivory-muted transition hover:text-crimson-600 md:hidden" aria-label="Main menu" aria-expanded={mobileOpen} aria-controls="mobile-navigation"
             onClick={() => setMobileOpen((v) => !v)}>
             {mobileOpen ? <X size={20} /> : <Menu size={20} />}
           </button>
@@ -214,11 +222,11 @@ export default function Header() {
 
       {/* Mobile nav */}
       {mobileOpen && (
-        <nav id="mobile-navigation" className="border-t border-gold-600/20 bg-wine-900 px-4 pb-5 pt-3 md:hidden">
+        <nav id="mobile-navigation" className="bg-wine-950 px-6 pb-7 pt-4 md:hidden">
           {navItems.map((item) => (
             <Link key={item.href} href={item.href}
               aria-current={pathname === item.href ? 'page' : undefined}
-              className={`block py-3 text-sm font-medium uppercase tracking-[0.1em] transition hover:text-gold-400 ${
+              className={`block py-3 font-serif text-2xl font-medium transition hover:text-crimson-600 ${
                 pathname === item.href
                   ? item.highlight ? 'text-crimson-400 underline underline-offset-8' : 'text-gold-400 underline underline-offset-8'
                   : item.highlight ? 'text-crimson-400' : 'text-ivory-muted'
@@ -227,27 +235,27 @@ export default function Header() {
               {item.label}
             </Link>
           ))}
-          <div className="mt-3 border-t border-gold-600/15 pt-3">
+          <div className="mt-3 bg-wine-900 px-4 pt-3">
             {!user ? (
-              <Link href="/login" className="block py-3 text-sm uppercase tracking-[0.1em] text-gold-400">
+              <Link href="/login" className="block py-3 text-sm font-medium text-crimson-600">
                 Sign In
               </Link>
             ) : (
               <>
-                <Link href="/account" onClick={() => setMobileOpen(false)}
-                  className="block py-3 text-sm uppercase tracking-[0.1em] text-ivory-muted hover:text-gold-400">
+                <Link href="/account" prefetch={false} onClick={() => setMobileOpen(false)}
+                  className="block py-3 text-sm text-ivory-muted hover:text-crimson-600">
                   My Account
                 </Link>
-                <Link href="/account/orders" onClick={() => setMobileOpen(false)}
-                  className="block py-3 text-sm uppercase tracking-[0.1em] text-ivory-muted hover:text-gold-400">
+                <Link href="/account/orders" prefetch={false} onClick={() => setMobileOpen(false)}
+                  className="block py-3 text-sm text-ivory-muted hover:text-crimson-600">
                   Order History
                 </Link>
                 <Link href="/track" onClick={() => setMobileOpen(false)}
-                  className="block py-3 text-sm uppercase tracking-[0.1em] text-ivory-muted hover:text-gold-400">
+                  className="block py-3 text-sm text-ivory-muted hover:text-crimson-600">
                   Track Package
                 </Link>
                 <button onClick={handleSignOut}
-                  className="block py-3 text-sm uppercase tracking-[0.1em] text-ivory-dim hover:text-crimson-400">
+                  className="block py-3 text-sm text-ivory-dim hover:text-crimson-600">
                   Sign Out
                 </button>
               </>

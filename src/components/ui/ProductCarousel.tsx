@@ -23,13 +23,15 @@ export default function ProductCarousel({ products }: Props) {
       {/* Nav buttons */}
       <button
         onClick={prev}
-        className="absolute -left-4 top-[30%] z-10 hidden border border-gold-600/30 p-2 text-gold-400/70 backdrop-blur-sm transition hover:border-gold-400 hover:text-gold-400 md:block"
+        aria-label="Previous products"
+        className="absolute -left-5 top-[34%] z-10 hidden h-11 w-11 items-center justify-center bg-ivory text-wine-950 transition-colors hover:bg-crimson-600 hover:text-white md:flex"
       >
         <ChevronLeft size={16} />
       </button>
       <button
         onClick={next}
-        className="absolute -right-4 top-[30%] z-10 hidden border border-gold-600/30 p-2 text-gold-400/70 backdrop-blur-sm transition hover:border-gold-400 hover:text-gold-400 md:block"
+        aria-label="Next products"
+        className="absolute -right-5 top-[34%] z-10 hidden h-11 w-11 items-center justify-center bg-ivory text-wine-950 transition-colors hover:bg-crimson-600 hover:text-white md:flex"
       >
         <ChevronRight size={16} />
       </button>

@@ -315,7 +315,7 @@ export default function CartDrawer() {
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             onClick={closeCart}
-            className="fixed inset-0 z-40 bg-wine-950/70 backdrop-blur-sm"
+            className="fixed inset-0 z-[60] bg-wine-950/70 backdrop-blur-sm"
           />
 
           <motion.div
@@ -323,7 +323,7 @@ export default function CartDrawer() {
             animate={{ x: 0 }}
             exit={{ x: '100%' }}
             transition={{ type: 'spring', stiffness: 300, damping: 35 }}
-            className="fixed right-0 top-0 z-50 flex h-full w-full max-w-md flex-col border-l border-gold-600/20 bg-wine-900 shadow-2xl"
+            className="fixed right-0 top-0 z-[70] flex h-full w-full max-w-md flex-col border-l border-gold-600/20 bg-wine-900 shadow-2xl"
             role="dialog"
             aria-modal="true"
             aria-label="Shopping bag"
