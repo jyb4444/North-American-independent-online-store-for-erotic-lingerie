@@ -12,10 +12,13 @@ function origin(url: string | undefined): string[] {
 const supabaseOrigins = origin(process.env.NEXT_PUBLIC_SUPABASE_URL);
 const supabaseSocketOrigins = supabaseOrigins.map((value) => value.replace(/^http/, 'ws'));
 const posthogOrigins = origin(process.env.NEXT_PUBLIC_POSTHOG_HOST);
+const scriptSrc = process.env.NODE_ENV === 'production'
+  ? "script-src 'self' 'unsafe-inline' https://us-assets.i.posthog.com https://app.posthog.com"
+  : "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://us-assets.i.posthog.com https://app.posthog.com";
 
 const CSP = [
   "default-src 'self'",
-  "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://us-assets.i.posthog.com https://app.posthog.com",
+  scriptSrc,
   "style-src 'self' 'unsafe-inline'",
   "font-src 'self'",
   ["img-src 'self' data: blob: https://images.unsplash.com https://placehold.co https://cdn.shopify.com https://*.googleusercontent.com https://img.clerk.com https://images.clerk.dev https://*.supabase.co", ...supabaseOrigins].join(' '),

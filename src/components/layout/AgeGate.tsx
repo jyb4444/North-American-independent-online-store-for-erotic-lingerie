@@ -48,54 +48,49 @@ export default function AgeGate() {
       {show && (
         <motion.div
           initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-          className="age-gate fixed inset-0 z-[9999] flex items-center justify-center bg-wine-950/95 backdrop-blur-md"
+          className="age-gate fixed inset-0 z-[9999] grid bg-wine-950 lg:grid-cols-[42%_58%]"
           role="dialog"
           aria-modal="true"
           aria-labelledby="age-gate-title"
           data-blocking-modal
         >
-          <div className="pointer-events-none absolute inset-0 overflow-hidden">
-            <div className="absolute left-1/2 top-0 h-px w-48 -translate-x-1/2 bg-gradient-to-r from-transparent via-gold-400/40 to-transparent" />
-            <div className="absolute bottom-0 left-1/2 h-px w-48 -translate-x-1/2 bg-gradient-to-r from-transparent via-gold-400/40 to-transparent" />
+          <div className="hidden bg-crimson-600 p-10 text-white lg:flex lg:flex-col lg:justify-between">
+            <p className="font-serif text-2xl">Self Love</p>
+            <p className="max-w-md font-serif text-6xl font-medium leading-[1.02] tracking-[-0.05em]">A private place to choose for yourself.</p>
+            <p className="text-sm text-white/75">Discreet by design.</p>
           </div>
 
           <motion.div
-            initial={{ scale: 0.92, opacity: 0 }} animate={{ scale: 1, opacity: 1 }}
-            exit={{ scale: 0.92, opacity: 0 }}
-            transition={{ type: 'spring', stiffness: 260, damping: 28 }}
-            className="relative mx-4 max-w-sm rounded-none border border-gold-600/30 bg-wine-900 p-10 text-center shadow-2xl"
+            initial={{ opacity: 0 }} animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.24 }}
+            className="relative flex w-full max-w-xl flex-col justify-center px-7 py-12 text-left sm:px-12 lg:mx-auto lg:px-16"
           >
-            <span className="absolute left-4 top-4 font-serif text-lg text-gold-600/40 select-none">✦</span>
-            <span className="absolute right-4 top-4 font-serif text-lg text-gold-600/40 select-none">✦</span>
-
             <Image
               src="/logo.png"
               alt="Self Love"
               width={72}
               height={72}
-              className="mx-auto mb-3 h-16 w-16 rounded-full object-cover"
+              className="mb-8 h-16 w-16 rounded-full object-cover"
             />
-            <p className="mb-1 text-xs font-semibold uppercase tracking-[0.3em] text-gold-400">Self Love</p>
-            <h2 id="age-gate-title" className="mb-1 font-serif text-3xl font-light italic text-ivory">Adults Only</h2>
-            <div className="mx-auto mb-6 h-px w-12 bg-gold-400/50" />
-            <p className="mb-8 text-sm leading-relaxed text-ivory-muted">
-              This boutique contains adult content for individuals{' '}
-              <span className="text-gold-400">18 years or older</span>.
-              By entering, you confirm your age.
+            <p className="mb-3 text-sm font-medium text-crimson-600">Before you enter</p>
+            <h2 id="age-gate-title" className="max-w-lg font-serif text-5xl font-medium leading-[1.05] tracking-[-0.04em] text-ivory sm:text-6xl">This edit is for adults.</h2>
+            <p className="mb-8 mt-6 max-w-md text-base leading-7 text-ivory-muted">
+              Self Love contains intimate apparel and adult-oriented content. By entering, you confirm that you are at least 18 years old.
             </p>
 
             <div className="flex flex-col gap-3">
               <button onClick={handleConfirm}
-                className="w-full border border-gold-400 bg-transparent py-3 text-xs font-medium uppercase tracking-[0.2em] text-gold-400 transition hover:bg-gold-400 hover:text-wine-950">
-                I am 18 or older — Enter
+                className="min-h-12 w-full bg-crimson-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-crimson-700">
+                I am 18 or older — enter Self Love
               </button>
               <button onClick={handleDeny}
-                className="w-full py-2 text-xs text-ivory-dim transition hover:text-ivory-muted">
-                I am under 18 — Exit
+                className="min-h-11 w-full py-2 text-sm text-ivory-dim underline decoration-wine-600 underline-offset-4 transition hover:text-ivory">
+                I am under 18 — leave this site
               </button>
             </div>
-            <p className="mt-4 text-xs text-ivory-dim">
-              Verification is remembered for {COOKIE_DAYS} days.
+            <p className="mt-5 text-xs leading-5 text-ivory-dim">
+              Your choice is remembered on this device for {COOKIE_DAYS} days.
             </p>
           </motion.div>
         </motion.div>

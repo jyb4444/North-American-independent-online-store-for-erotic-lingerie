@@ -18,7 +18,7 @@
     "test:migrations": "python3 tests/migrations/verify.py"
   },
   "dependencies": {
-    "@shopify/hydrogen-react": "^2026.4.2",
+    "@shopify/hydrogen-react": "2026.4.4",
     "@supabase/ssr": "^0.10.3",
     "@supabase/supabase-js": "^2.107.0",
     "@upstash/ratelimit": "^2.2.0",
@@ -27,8 +27,8 @@
     "embla-carousel-react": "^8.6.0",
     "framer-motion": "^12.40.0",
     "lucide-react": "^1.17.0",
-    "next": "16.2.7",
-    "posthog-js": "^1.378.0",
+    "next": "16.4.3",
+    "posthog-js": "1.441.2",
     "react": "19.2.4",
     "react-dom": "19.2.4",
     "resend": "^6.12.4",
@@ -36,14 +36,29 @@
   },
   "devDependencies": {
     "@playwright/test": "^1.64.0",
-    "@tailwindcss/postcss": "^4",
+    "@tailwindcss/postcss": "4.3.3",
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^9",
-    "eslint-config-next": "16.2.7",
-    "tailwindcss": "^4",
+    "eslint-config-next": "16.4.3",
+    "tailwindcss": "4.3.3",
     "tsx": "^4.23.15",
     "typescript": "^5.9.3"
+  },
+  "overrides": {
+    "baseline-browser-mapping": "2.11.0",
+    "browserslist": "4.29.5",
+    "fflate": "0.4.9",
+    "js-yaml": "4.3.2",
+    "minimatch@3.1.5": {
+      "brace-expansion": "1.1.21"
+    },
+    "minimatch@10.2.5": {
+      "brace-expansion": "5.0.12"
+    },
+    "source-map-js": "1.2.2",
+    "vite": "8.1.6",
+    "zod": "4.6.7"
   }
 }

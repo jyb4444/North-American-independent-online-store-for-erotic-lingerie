@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { Literata } from 'next/font/google';
 import './globals.css';
 import Header from '@/components/layout/Header';
 import Footer from '@/components/layout/Footer';
@@ -16,6 +17,12 @@ import JsonLd from '@/components/seo/JsonLd';
 import { DEFAULT_DESCRIPTION, SITE_NAME, SITE_URL, absoluteUrl } from '@/lib/seo';
 
 const isPreviewDeployment = process.env.VERCEL_ENV === 'preview';
+
+const literata = Literata({
+  subsets: ['latin'],
+  variable: '--font-literata',
+  display: 'swap',
+});
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
@@ -45,7 +52,7 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     // suppressHydrationWarning: the <head> script may add data-age-verified before hydration.
-    <html lang="en" suppressHydrationWarning>
+    <html lang="en" suppressHydrationWarning className={literata.variable}>
       <head>
         <script dangerouslySetInnerHTML={{ __html: AGE_GATE_PREPAINT_SCRIPT }} />
       </head>

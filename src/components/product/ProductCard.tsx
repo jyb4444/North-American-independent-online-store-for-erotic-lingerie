@@ -32,25 +32,23 @@ export default function ProductCard({ product, onQuickView }: Props & { onQuickV
       className="group block"
     >
       {/* Image */}
-      <div className="relative aspect-[3/4] overflow-hidden rounded-sm bg-wine-800">
-        <Link href={`/products/${product.handle}`} onClick={() => track.productViewed(product)} className="block h-full">
+      <div className="relative aspect-[3/4] overflow-hidden bg-wine-800">
+        <Link href={`/products/${product.handle}`} onClick={() => track.productViewed(product)} className="relative block h-full">
           <Image
             src={hovered && product.images[1] ? product.images[1] : productImage(product)}
             alt={hovered && product.images[1] ? productImageAlt(product, 1) : productImageAlt(product)}
             fill
             sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
-            className="object-cover transition-transform duration-700 group-hover:scale-105"
+            className="object-cover transition-transform duration-700 ease-out group-hover:scale-[1.025]"
           />
 
-          {/* Hover overlay */}
-          <div className="absolute inset-0 bg-wine-950/0 transition-colors duration-300 group-hover:bg-wine-950/20" />
         </Link>
 
         {/* Badges */}
         <div className="absolute left-3 top-3 flex flex-col gap-1.5">
           {product.isNew && (
-            <span className="bg-gold-400 px-2 py-0.5 text-[10px] font-medium uppercase tracking-widest text-wine-950">
-              New
+            <span className="bg-wine-950 px-2.5 py-1 text-xs font-medium text-ivory">
+              New arrival
             </span>
           )}
         </div>
@@ -59,17 +57,17 @@ export default function ProductCard({ product, onQuickView }: Props & { onQuickV
         </div>
 
         {/* Size availability chips — appear on hover */}
-        <div className={`absolute bottom-0 left-0 right-0 flex items-center justify-between gap-2 bg-wine-950/80 px-3 py-2 backdrop-blur-sm transition-all duration-300 ${hovered ? 'translate-y-0 opacity-100' : 'translate-y-full opacity-0'}`}>
+        <div className={`absolute bottom-0 left-0 right-0 flex items-center justify-between gap-2 bg-ivory px-3 py-3 text-wine-950 transition-[transform,opacity] duration-300 ${hovered ? 'translate-y-0 opacity-100' : 'translate-y-full opacity-0 focus-within:translate-y-0 focus-within:opacity-100'}`}>
           <div className="flex flex-wrap gap-1">
             {uniqueSizes.map((size) => {
               const inStock = hasSizeStock(size);
               return (
                 <span
                   key={size}
-                  className={`px-1.5 py-0.5 text-[9px] font-medium uppercase tracking-wider ${
+                  className={`px-1.5 py-0.5 text-xs font-medium ${
                     inStock
-                      ? 'border border-ivory/30 text-ivory'
-                      : 'border border-wine-700/50 text-wine-600 line-through'
+                      ? 'text-wine-950'
+                      : 'text-wine-600 line-through'
                   }`}
                 >
                   {size}
@@ -80,7 +78,7 @@ export default function ProductCard({ product, onQuickView }: Props & { onQuickV
           {onQuickView && (
             <button
               onClick={(e) => { e.preventDefault(); onQuickView(product); }}
-              className="flex-shrink-0 border border-gold-400/60 px-2 py-1 text-[9px] font-medium uppercase tracking-widest text-gold-400 transition hover:bg-gold-400 hover:text-wine-950"
+              className="flex-shrink-0 text-xs font-semibold underline underline-offset-4 transition-opacity hover:opacity-60"
             >
               Quick View
             </button>
@@ -89,17 +87,17 @@ export default function ProductCard({ product, onQuickView }: Props & { onQuickV
       </div>
 
       {/* Info */}
-      <div className="mt-3 space-y-1.5">
+      <div className="mt-4 space-y-2">
         <Link
           href={`/products/${product.handle}`}
           onClick={() => track.productViewed(product)}
-          className="block text-sm font-light tracking-wide text-ivory transition hover:text-gold-400"
+          className="block font-serif text-[17px] font-medium leading-snug tracking-[-0.015em] text-ivory transition hover:text-crimson-600"
         >
           {product.title}
         </Link>
 
         <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-          <span className={product.compareAtPrice ? 'text-sm text-crimson-400' : 'text-sm text-gold-400'}>
+          <span className={product.compareAtPrice ? 'text-sm font-semibold text-crimson-600' : 'text-sm font-medium text-ivory-muted'}>
             {formatMoney(product.price, product.currency)}
           </span>
           {product.compareAtPrice && (
@@ -108,15 +106,15 @@ export default function ProductCard({ product, onQuickView }: Props & { onQuickV
                 {formatMoney(product.compareAtPrice, product.currency)}
               </span>
               {discountPct && (
-                <span className="text-[10px] uppercase tracking-widest text-crimson-400">
-                  {discountPct}% off
+                <span className="text-xs text-crimson-600">
+                  Save {discountPct}%
                 </span>
               )}
             </>
           )}
         </div>
 
-        <p className="text-xs text-ivory-dim" aria-label={`Available colors: ${uniqueColors.map((variant) => variant.color).join(', ') || 'none'}`}>
+        <p className="text-xs leading-5 text-ivory-dim" aria-label={`Available colors: ${uniqueColors.map((variant) => variant.color).join(', ') || 'none'}`}>
           {uniqueSizes.length === 1 && uniqueSizes[0] === 'Free Size' ? 'One size' : `Sizes ${uniqueSizes.join(', ') || 'unavailable'}`} · {uniqueColors.length} {uniqueColors.length === 1 ? 'color' : 'colors'}
         </p>
 
@@ -128,7 +126,7 @@ export default function ProductCard({ product, onQuickView }: Props & { onQuickV
             <motion.span
               key={v.color}
               whileHover={{ scale: 1.25 }}
-              className="h-2.5 w-2.5 rounded-full border border-gold-600/30"
+              className="h-3 w-3 rounded-full border border-wine-600"
               style={{ backgroundColor: v.colorHex }}
               title={v.color}
             />

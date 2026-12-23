@@ -25,6 +25,40 @@ test.describe('D10 abandoned-cart cron authorization', () => {
   });
 });
 
+test.describe('restock alert hardening', () => {
+  test('restock cron rejects a missing or wrong secret', async ({ request }) => {
+    expect((await request.get('/api/cron/restock-alerts')).status()).toBe(401);
+    expect((await request.get('/api/cron/restock-alerts', {
+      headers: { authorization: 'Bearer nope' },
+    })).status()).toBe(401);
+  });
+
+  test('restock requests reject forged products and variants that are already available', async ({ request }) => {
+    const forged = await request.post('/api/restock-notify', {
+      data: {
+        email: 'shopper@example.com',
+        product_id: 'forged',
+        product_handle: 'does-not-exist',
+        size: 'M',
+        color: 'Black',
+      },
+    });
+    expect(forged.status()).toBe(404);
+
+    const available = await request.post('/api/restock-notify', {
+      data: {
+        email: 'SHOPPER@EXAMPLE.COM ',
+        product_id: 'prod_001',
+        product_handle: 'bow-corset-garter-set',
+        size: 'M',
+        color: 'Black',
+      },
+    });
+    expect(available.status()).toBe(409);
+    expect((await available.json()).error).toMatch(/already in stock/i);
+  });
+});
+
 test('D13 a signed-in visitor sent to /login?redirectTo= goes back to that page', async ({ request }) => {
   const res = await request.get('/login?redirectTo=%2Forders', {
     headers: { cookie: await sessionCookieHeader(USERS.alice) },

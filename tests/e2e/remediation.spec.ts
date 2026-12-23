@@ -35,7 +35,7 @@ test('search, size guide, quick view, and bag trap focus, close from their backd
   await expect(searchTrigger).toBeFocused();
 
   await page.goto(`/products/${MOCK_PRODUCTS[0].handle}`);
-  const sizeGuideTrigger = page.locator('main').getByRole('button', { name: 'Size Guide' });
+  const sizeGuideTrigger = page.locator('main').getByRole('button', { name: 'Size Guide', exact: true });
   await sizeGuideTrigger.click();
   const sizeGuide = page.getByRole('dialog', { name: 'Size Guide' });
   await expect(sizeGuide.getByRole('button', { name: 'Close size guide' })).toBeFocused();
@@ -74,7 +74,9 @@ test('reduced motion makes overlay backdrop and panel animations immediate', asy
     ...dialog.getAnimations({ subtree: true }),
     ...(dialog.previousElementSibling?.getAnimations({ subtree: true }) ?? []),
   ].map((animation) => animation.effect?.getTiming().duration));
-  expect(durations.filter((duration) => typeof duration === 'number' && duration > 0)).toEqual([]);
+  // Chromium may expose Framer Motion's zero-duration keyframes as a 0.01 ms
+  // implementation detail; anything at or below 1 ms is still effectively immediate.
+  expect(durations.filter((duration) => typeof duration === 'number' && duration > 1)).toEqual([]);
 });
 
 test('desktop collection combines in-stock merchant size and color, announces results, preserves sort, and clears each filter', async ({ page }) => {
@@ -84,12 +86,13 @@ test('desktop collection combines in-stock merchant size and color, announces re
   await size.selectOption('M');
   await filters.getByRole('button', { name: 'Black', exact: true }).click();
   await expect(filters.getByRole('button', { name: 'Black', exact: true })).toHaveAttribute('aria-pressed', 'true');
-  await expect(filters.getByRole('button', { name: 'Black', exact: true })).toHaveCSS('background-color', 'rgb(0, 0, 0)');
+  await expect(filters.getByRole('button', { name: 'Black', exact: true })).toHaveCSS('background-color', 'rgb(116, 31, 45)');
   const announcedCount = page.locator('p[aria-live="polite"]').first();
-  await expect(announcedCount).toHaveText(/[1-9]\d* products/);
+  await expect(announcedCount).toHaveText(/[1-9]\d* pieces/);
   await expect(page.getByRole('button', { name: 'Remove Size: M filter' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Remove Color: Black filter' })).toBeVisible();
-  await page.getByLabel('Sort products').selectOption('price-desc');
+  await page.getByRole('button', { name: /^Sort products:/ }).click();
+  await page.getByRole('option', { name: 'Price: High to Low' }).click();
   await expect(size).toHaveValue('M');
   await expect(filters.getByRole('button', { name: 'Black', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await page.getByRole('button', { name: 'Remove Size: M filter' }).click();
@@ -97,10 +100,10 @@ test('desktop collection combines in-stock merchant size and color, announces re
   await page.getByRole('button', { name: 'Remove Color: Black filter' }).click();
   await expect(filters.getByRole('button', { name: 'Black', exact: true })).toHaveAttribute('aria-pressed', 'false');
   await filters.getByLabel(/Minimum price in/).fill('999999');
-  await expect(announcedCount).toHaveText('0 products');
-  await expect(page.getByText('No styles match these filters')).toBeVisible();
+  await expect(announcedCount).toHaveText('0 pieces');
+  await expect(page.getByText('No pieces match these filters.')).toBeVisible();
   await page.getByRole('button', { name: 'Clear all filters' }).click();
-  await expect(announcedCount).not.toHaveText('0 products');
+  await expect(announcedCount).not.toHaveText('0 pieces');
 });
 
 test.describe('newsletter retry', () => {
@@ -246,7 +249,7 @@ test('search renders authored and fallback alt text while empty images use the l
   await page.getByRole('banner').getByRole('button', { name: 'Search', exact: true }).click();
   const search = page.getByRole('dialog', { name: 'Search' });
   await search.getByRole('textbox').fill('Empty Image');
-  const result = search.getByRole('link', { name: /Empty Image Style/ });
+  const result = search.getByRole('link', { name: /Empty Image Style/ }).first();
   await expect(result.getByRole('img')).toHaveAttribute('src', /logo/);
   await expect(result.getByRole('img')).toHaveAttribute('alt', 'Empty Image Style product image');
   await search.getByRole('textbox').fill('Authored Alt');

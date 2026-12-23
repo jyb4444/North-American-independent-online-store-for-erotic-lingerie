@@ -54,7 +54,7 @@ export default async function AccountPage() {
         <h2 className="mb-5 font-serif text-xl font-light text-ivory">Account Shortcuts</h2>
         <div data-testid="account-shortcuts" className="grid gap-4 sm:grid-cols-2">
           {quickLinks.map(({ href, icon: Icon, label, sub }) => (
-            <Link key={href} href={href}
+            <Link key={href} href={href} prefetch={false}
               className="group flex min-h-32 items-start justify-between border border-gold-600/20 bg-wine-900 p-5 transition hover:border-gold-400/50 hover:bg-wine-800">
               <div>
                 <Icon size={20} className="mb-4 text-gold-400/80" />

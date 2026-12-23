@@ -1,0 +1,23 @@
+{
+  "name": "Private Edit",
+  "seed": "7063f3da120a09ee",
+  "direction": "editorial split stage",
+  "palette": {
+    "paper": "#F4F0E9",
+    "surface": "#EBE4DA",
+    "ink": "#171311",
+    "muted": "#4F4640",
+    "accent": "#741F2D"
+  },
+  "type": {
+    "display": "Literata",
+    "body": "Literata"
+  },
+  "principles": [
+    "private discovery",
+    "fit confidence",
+    "clear fulfillment",
+    "restrained motion",
+    "product imagery over decoration"
+  ]
+}

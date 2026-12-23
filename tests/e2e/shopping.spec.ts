@@ -21,7 +21,7 @@ function bag(page: Page) {
 
 test('header navigation leads to a collection with products', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('banner').getByRole('link', { name: 'Shop ALL' }).first().click();
+  await page.getByRole('banner').getByRole('link', { name: 'The edit' }).first().click();
   await expect(page).toHaveURL(/\/collections\/all$/);
   const productLinks = page.locator('main a[href^="/products/"]');
   await expect(productLinks.first()).toBeVisible();
@@ -34,18 +34,20 @@ test('collection sorting by price puts the cheapest / most expensive product fir
   const byPrice = MOCK_PRODUCTS
     .filter((product) => isPublicProductHandle(product.handle))
     .sort((a, b) => a.price - b.price);
-  const sort = page.getByLabel('Sort products');
+  const sort = page.getByRole('button', { name: /^Sort products:/ });
 
-  await sort.selectOption('price-asc');
+  await sort.click();
+  await page.getByRole('option', { name: 'Price: Low to High' }).click();
   await expect.poll(firstProduct).toBe(`/products/${byPrice[0].handle}`);
-  await sort.selectOption('price-desc');
+  await sort.click();
+  await page.getByRole('option', { name: 'Price: High to Low' }).click();
   await expect.poll(firstProduct).toBe(`/products/${byPrice.at(-1)!.handle}`);
 });
 
 test('search finds a product by name and opens it', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('banner').getByRole('button', { name: 'Search' }).click();
-  const input = page.getByPlaceholder('Search products, categories, styles…');
+  const input = page.getByRole('dialog', { name: 'Search' }).getByRole('textbox', { name: 'Search products' });
   // The modal clears and then focuses its input just after opening; type once it is ready.
   await expect(input).toBeFocused();
   await input.fill('corset');
@@ -58,7 +60,7 @@ test('search finds a product by name and opens it', async ({ page }) => {
 test('search with no matches shows an empty state and Escape closes it', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('banner').getByRole('button', { name: 'Search' }).click();
-  const input = page.getByPlaceholder('Search products, categories, styles…');
+  const input = page.getByRole('dialog', { name: 'Search' }).getByRole('textbox', { name: 'Search products' });
   await expect(input).toBeFocused();
   await input.fill('zzzz-no-such-style');
   await expect(page.getByText('No results for "zzzz-no-such-style"')).toBeVisible();
@@ -75,7 +77,7 @@ test('product page requires a size and colour before adding to bag', async ({ pa
 
 test('size guide opens and closes', async ({ page }) => {
   await page.goto(`/products/${PRODUCT.handle}`);
-  await page.locator('main').getByRole('button', { name: 'Size Guide' }).click();
+  await page.locator('main').getByRole('button', { name: 'Size Guide', exact: true }).click();
   const sizeGuide = page.getByRole('dialog', { name: 'Size Guide' });
   await expect(sizeGuide).toBeVisible();
   await page.keyboard.press('Escape');

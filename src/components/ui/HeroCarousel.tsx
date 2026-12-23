@@ -5,7 +5,7 @@ import Autoplay from 'embla-carousel-autoplay';
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { ArrowRight, ChevronLeft, ChevronRight } from 'lucide-react';
 import { TRY_ON_PRODUCT_PATH } from '@/lib/featured';
 
 type Slide = {
@@ -22,28 +22,28 @@ const SLIDES: Slide[] = [
   {
     id: 's1',
     image: 'https://images.unsplash.com/photo-1574539602047-548bf9557352?auto=format&fit=crop&w=1600&h=900&q=80',
-    tag: 'AI Try-On Preview',
-    headline: 'See It On\nYour Shape',
-    sub: 'Preview lingerie styles on a figure matched to your body profile before you decide.',
-    cta: 'Try AI Preview',
+    tag: 'Fit, considered',
+    headline: 'Meet the piece\nbefore it arrives.',
+    sub: 'Use the private fit preview to explore a silhouette with more context and less guesswork.',
+    cta: 'Explore fit preview',
     href: TRY_ON_PRODUCT_PATH,
   },
   {
     id: 's2',
     image: 'https://images.unsplash.com/photo-1642945680515-faada4c0ca7b?auto=format&fit=crop&w=1600&h=900&q=80',
-    tag: 'Sheer Hosiery Edit',
-    headline: 'Hosiery Edit\nFor Every Look',
-    sub: 'Explore sheer, lace, and statement hosiery selected for the current private edit.',
-    cta: 'Shop Hosiery',
+    tag: 'The hosiery edit',
+    headline: 'A quiet change\nof atmosphere.',
+    sub: 'Sheer, lace and statement hosiery selected for texture, proportion and how you want to feel.',
+    cta: 'Browse hosiery',
     href: '/collections/hosiery',
   },
   {
     id: 's3',
     image: 'https://images.unsplash.com/photo-1526404746352-668ded9b50ab?auto=format&fit=crop&w=1600&h=900&q=80',
-    tag: 'Current Markdowns',
-    headline: 'Private Sale\nSelections',
-    sub: 'Browse styles with active sale pricing while they are still available.',
-    cta: 'Shop SALES',
+    tag: 'Private sale',
+    headline: 'The considered\nlast chance.',
+    sub: 'A smaller edit of current markdowns, with fit notes and availability kept clear.',
+    cta: 'Browse the sale',
     href: '/sale',
   },
 ];
@@ -63,46 +63,43 @@ export default function HeroCarousel() {
   }, [emblaApi]);
 
   return (
-    <div className="relative h-[88vh] min-h-[560px] overflow-hidden">
+    <section aria-label="Featured collections" className="relative min-h-[720px] overflow-hidden bg-wine-900 lg:h-[calc(100svh-4.5rem)] lg:min-h-[660px]">
       <div ref={emblaRef} className="h-full overflow-hidden">
         <div className="flex h-full">
           {SLIDES.map((slide, index) => (
-            <div key={slide.id} className="relative h-full min-w-full flex-shrink-0">
-              <Image
-                src={slide.image}
-                alt={slide.headline}
-                fill
-                priority={index === 0}
-                sizes="100vw"
-                className="object-cover object-center"
-              />
-              {/* Gradient overlay */}
-              <div className="absolute inset-0 bg-gradient-to-t from-wine-950 via-wine-950/50 to-wine-950/10" />
-              <div className="absolute inset-0 bg-gradient-to-r from-wine-950/60 via-transparent to-transparent" />
-
-              {/* Content */}
-              <div className="absolute bottom-0 left-0 right-0 mx-auto max-w-7xl px-6 pb-20 sm:px-8">
-                <p className="mb-4 text-xs font-medium uppercase tracking-[0.4em] text-gold-400">
-                  {slide.tag}
-                </p>
-                {index === 0 ? <h1 className="font-serif max-w-xl whitespace-pre-line text-6xl font-light leading-tight tracking-tight text-ivory md:text-7xl">
-                  {slide.headline.split('\n')[0]}
-                  <br />
-                  <span className="italic text-gold-400">{slide.headline.split('\n')[1]}</span>
-                </h1> : <h2 className="font-serif max-w-xl whitespace-pre-line text-6xl font-light leading-tight tracking-tight text-ivory md:text-7xl">
-                  {slide.headline.split('\n')[0]}
-                  <br />
-                  <span className="italic text-gold-400">{slide.headline.split('\n')[1]}</span>
-                </h2>}
-                <p className="mt-5 max-w-xs text-sm font-light leading-relaxed text-ivory-muted">
-                  {slide.sub}
-                </p>
-                <Link
-                  href={slide.href}
-                  className="mt-10 inline-block border border-gold-400 px-8 py-3.5 text-xs font-medium uppercase tracking-[0.2em] text-gold-400 transition hover:bg-gold-400 hover:text-wine-950"
-                >
-                  {slide.cta}
-                </Link>
+            <div key={slide.id} className="grid w-full min-w-full max-w-full flex-shrink-0 grid-rows-[52svh_auto] lg:h-full lg:grid-cols-[44%_56%] lg:grid-rows-1">
+              <div className="order-2 flex min-h-[360px] min-w-0 flex-col justify-between px-6 pb-9 pt-10 sm:px-10 lg:order-1 lg:min-h-0 lg:px-14 lg:pb-12 lg:pt-14 xl:px-20 xl:pt-20">
+                <div className="flex items-center justify-between text-sm text-ivory-dim">
+                  <span>{slide.tag}</span>
+                  <span aria-label={`Slide ${index + 1} of ${SLIDES.length}`}>0{index + 1} / 0{SLIDES.length}</span>
+                </div>
+                <div className="my-10 max-w-xl lg:my-auto">
+                  {index === 0 ? <h1 className="max-w-full whitespace-pre-line break-words font-serif text-[clamp(2.75rem,6.2vw,6.6rem)] font-medium leading-[0.97] tracking-[-0.055em] text-ivory">
+                    {slide.headline}
+                  </h1> : <h2 className="max-w-full whitespace-pre-line break-words font-serif text-[clamp(2.75rem,6.2vw,6.6rem)] font-medium leading-[0.97] tracking-[-0.055em] text-ivory">
+                    {slide.headline}
+                  </h2>}
+                  <p className="mt-7 max-w-md text-[15px] leading-7 text-ivory-muted sm:text-base">
+                    {slide.sub}
+                  </p>
+                  <Link
+                    href={slide.href}
+                    className="mt-8 inline-flex min-h-12 items-center gap-3 bg-crimson-600 px-5 py-3 text-sm font-medium text-white transition-colors hover:bg-crimson-700"
+                  >
+                    {slide.cta}<ArrowRight size={16} aria-hidden="true" />
+                  </Link>
+                </div>
+                <p className="max-w-sm text-xs leading-5 text-ivory-dim">Discreet packaging · Clear fit notes · Considered returns</p>
+              </div>
+              <div className="relative order-1 overflow-hidden bg-wine-800 lg:order-2">
+                <Image
+                  src={slide.image}
+                  alt=""
+                  fill
+                  priority={index === 0}
+                  sizes="(max-width: 1024px) 100vw, 56vw"
+                  className="object-cover object-center transition-opacity duration-700"
+                />
               </div>
             </div>
           ))}
@@ -112,27 +109,29 @@ export default function HeroCarousel() {
       {/* Prev / Next */}
       <button
         onClick={prev}
-        className="absolute left-5 top-1/2 -translate-y-1/2 border border-gold-600/30 p-2.5 text-gold-400/70 backdrop-blur-sm transition hover:border-gold-400 hover:text-gold-400"
+        aria-label="Previous featured story"
+        className="absolute left-4 top-[26svh] flex h-11 w-11 -translate-y-1/2 items-center justify-center bg-wine-950 text-ivory transition-colors hover:bg-crimson-600 hover:text-white lg:left-auto lg:right-[calc(56%+4.5rem)] lg:top-auto lg:bottom-11 lg:translate-y-0"
       >
         <ChevronLeft size={18} />
       </button>
       <button
         onClick={next}
-        className="absolute right-5 top-1/2 -translate-y-1/2 border border-gold-600/30 p-2.5 text-gold-400/70 backdrop-blur-sm transition hover:border-gold-400 hover:text-gold-400"
+        aria-label="Next featured story"
+        className="absolute right-4 top-[26svh] flex h-11 w-11 -translate-y-1/2 items-center justify-center bg-wine-950 text-ivory transition-colors hover:bg-crimson-600 hover:text-white lg:right-[calc(56%+1.5rem)] lg:top-auto lg:bottom-11 lg:translate-y-0"
       >
         <ChevronRight size={18} />
       </button>
 
-      {/* Dots */}
-      <div className="absolute bottom-8 left-1/2 flex -translate-x-1/2 gap-2">
+      <div className="absolute right-6 top-[calc(52svh-1.75rem)] flex gap-2 lg:right-8 lg:top-8">
         {SLIDES.map((_, i) => (
           <button
             key={i}
             onClick={() => emblaApi?.scrollTo(i)}
-            className={`h-px transition-all ${i === activeIndex ? 'w-8 bg-gold-400' : 'w-4 bg-gold-600/40'}`}
+            aria-label={`Show featured story ${i + 1}`}
+            className={`h-1 transition-[width,background-color] ${i === activeIndex ? 'w-8 bg-white' : 'w-4 bg-white/45'}`}
           />
         ))}
       </div>
-    </div>
+    </section>
   );
 }

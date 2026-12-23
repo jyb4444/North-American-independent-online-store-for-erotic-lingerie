@@ -1,7 +1,7 @@
-import crypto from 'node:crypto';
 import { NextResponse } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/server';
 import { sendAbandonedCartEmail } from '@/lib/email';
+import { isAuthorizedCronRequest } from '@/lib/cron-auth';
 import type { CartItem } from '@/types';
 
 export const runtime = 'nodejs';
@@ -14,17 +14,6 @@ type CartSnapshot = {
   reminder_sent: boolean;
   updated_at: string;
 };
-
-function isAuthorizedCronRequest(req: Request): boolean {
-  const expected = process.env.CRON_SECRET;
-  if (!expected) return false;
-  // Vercel Cron sends `Authorization: Bearer <CRON_SECRET>`; `x-cron-secret` is kept for manual runs.
-  const bearer = req.headers.get('authorization')?.replace(/^Bearer\s+/i, '');
-  const provided = bearer || req.headers.get('x-cron-secret') || '';
-  const a = Buffer.from(provided);
-  const b = Buffer.from(expected);
-  return a.length === b.length && crypto.timingSafeEqual(a, b);
-}
 
 export async function GET(req: Request) {
   if (!isAuthorizedCronRequest(req)) {
