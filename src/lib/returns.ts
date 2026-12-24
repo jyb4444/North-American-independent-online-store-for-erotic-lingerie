@@ -287,7 +287,7 @@ export async function createReturnRequest(input: CreateReturnRequestInput): Prom
     if (item.quantity > remaining) {
       throw new Error(remaining > 0
         ? `${orderItem.title}: only ${remaining} more can be requested (some are already in another request).`
-        : `${orderItem.title} is already part of another request.`);
+        : `${orderItem.title} is already part of an open request.`);
     }
   }
 

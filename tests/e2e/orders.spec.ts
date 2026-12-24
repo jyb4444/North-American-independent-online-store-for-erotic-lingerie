@@ -73,6 +73,7 @@ test('remaining items can be returned later, and cancelled items become availabl
 
   await page.goto(orderUrl);
   await robe.click();
+  await page.getByRole('spinbutton', { name: 'Qty' }).fill('2'); // the whole line
   await reason.selectOption({ label: 'Size or fit' });
   await page.getByRole('button', { name: 'Submit Return Request' }).click();
   await expect(page.getByRole('heading', { name: 'Return Started' })).toBeVisible();

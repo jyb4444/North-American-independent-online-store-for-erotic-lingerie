@@ -263,10 +263,13 @@ async function getUserIdForEmail(email: string): Promise<string | null> {
   return typeof data === 'string' ? data : null;
 }
 
-/** An order that already belongs to an account stays there, e.g. after that account changes its email. */
-async function getOrderOwner(shopifyOrderId: string): Promise<string | null> {
+/**
+ * Current owner of an order whose email is unchanged, e.g. after the account switched to another
+ * email. If the merchant corrected the order's email, the previous owner must not keep it.
+ */
+async function getOrderOwner(shopifyOrderId: string, email: string): Promise<string | null> {
   const { data, error } = await createAdminClient()
-    .from('orders').select('user_id').eq('shopify_order_id', shopifyOrderId).maybeSingle();
+    .from('orders').select('user_id').eq('shopify_order_id', shopifyOrderId).eq('email', email).maybeSingle();
   if (error) throw new Error('Order owner lookup failed');
   return data?.user_id ?? null;
 }
@@ -280,7 +283,7 @@ export async function upsertOrderFromShopify(payload: ShopifyOrderPayload): Prom
 
   const supabase = createAdminClient();
   const attributedUserId = readOrderAttribution(payload.note_attributes, payload.created_at);
-  const userId = attributedUserId ?? await getOrderOwner(shopifyOrderId) ?? await getUserIdForEmail(email);
+  const userId = attributedUserId ?? await getUserIdForEmail(email) ?? await getOrderOwner(shopifyOrderId, email);
   const parsedUpdatedAt = Date.parse(payload.updated_at ?? '');
   const shopifyUpdatedAt = Number.isFinite(parsedUpdatedAt)
     ? new Date(parsedUpdatedAt).toISOString()

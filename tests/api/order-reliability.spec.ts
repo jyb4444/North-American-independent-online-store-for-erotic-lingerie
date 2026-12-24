@@ -14,10 +14,10 @@ test('a late order update keeps the order in the account that placed it', async 
   const createdAt = Date.now() - 10 * DAY;
   const attribute = createOrderAttribution(aliceId, createdAt - 60_000)!;
 
-  async function send(topic: string, updatedAt: number, attributes: unknown[]) {
+  async function send(topic: string, updatedAt: number, attributes: unknown[], email: string = USERS.bob) {
     const body = JSON.stringify({
       id: `gid://shopify/Order/${orderId}`, name: `#${orderId}`,
-      email: USERS.bob, // Alice typed an address that belongs to another account
+      email,
       financial_status: 'pending', total_price: '30.00', currency: 'USD', line_items: [],
       created_at: new Date(createdAt).toISOString(), updated_at: new Date(updatedAt).toISOString(),
       note_attributes: attributes,
@@ -36,10 +36,17 @@ test('a late order update keeps the order in the account that placed it', async 
 
   try {
     const signed = [{ name: attribute.key, value: attribute.value }];
+    // Alice typed an address that belongs to Bob's account.
     expect(await send('orders/create', createdAt, signed)).toBe(aliceId);
     expect(await send('orders/updated', Date.now() - DAY, signed)).toBe(aliceId);
-    // Even an update without the attribute does not hand the order to the email's account.
-    expect(await send('orders/updated', Date.now(), [])).toBe(aliceId);
+
+    // Without an attribution: the owner stays while the order email is unchanged and unknown...
+    const unknown = `nobody-${orderId}@example.test`;
+    expect(await send('orders/updated', Date.now() - 3000, signed, unknown)).toBe(aliceId);
+    expect(await send('orders/updated', Date.now() - 2000, [], unknown)).toBe(aliceId);
+    // ...but a corrected email moves or releases the order.
+    expect(await send('orders/updated', Date.now() - 1000, [], USERS.bob)).toBe(await userIdFor(USERS.bob));
+    expect(await send('orders/updated', Date.now(), [], unknown)).toBeNull();
   } finally {
     await admin().from('orders').delete().eq('shopify_order_id', orderId);
   }
