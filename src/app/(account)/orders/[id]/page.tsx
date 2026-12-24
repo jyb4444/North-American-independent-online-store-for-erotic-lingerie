@@ -3,7 +3,7 @@ import { notFound, redirect } from 'next/navigation';
 import { ArrowLeft, Package, RotateCcw, ShieldCheck, Truck } from 'lucide-react';
 import { createClient } from '@/lib/supabase/server';
 import { getOrderForUser } from '@/lib/logistics';
-import { getReturnRequestsForOrder, getSignedReturnMediaUrls } from '@/lib/returns';
+import { getReturnRequestsForOrder, getSignedReturnMediaUrls, remainingReturnQuantities } from '@/lib/returns';
 import ReturnRequestForm from '@/components/returns/ReturnRequestForm';
 import ReturnPhotoGallery from '@/components/returns/ReturnPhotoGallery';
 
@@ -46,6 +46,14 @@ export default async function OrderDetailPage({
 
   const returnRequests = await getReturnRequestsForOrder(order.id, user.id);
   const hasReturnRequests = returnRequests.length > 0;
+  const remaining = remainingReturnQuantities(order.order_items ?? [], returnRequests.map((request) => ({
+    status: request.status,
+    items: request.return_request_items.map((item) => ({ orderItemId: item.order_items.id, quantity: item.quantity })),
+    events: request.return_request_events,
+  })));
+  const returnableItems = (order.order_items ?? [])
+    .map((item) => ({ ...item, quantity: remaining.get(item.id) ?? 0 }))
+    .filter((item) => item.quantity > 0);
   const returnPhotos = Object.fromEntries(
     await Promise.all(
       returnRequests.map(async (request) => [
@@ -116,25 +124,30 @@ export default async function OrderDetailPage({
       </div>
 
       <div className="mt-6 grid gap-6 lg:grid-cols-2">
-        {hasReturnRequests ? (
-          <section className="h-full border border-gold-600/20 bg-wine-900 p-6">
-            <div className="mb-4 flex items-center gap-3">
-              <RotateCcw size={18} className="text-gold-400" />
-              <h2 className="font-serif text-xl font-light text-ivory">Return Started</h2>
-            </div>
-            <p className="text-sm leading-relaxed text-ivory-muted">
-              This order already has a return request. Review the existing RMA below instead of submitting another request for the same order.
-            </p>
-            <Link
-              href={`/returns/${returnRequests[0].id}`}
-              className="mt-5 inline-flex items-center justify-center border border-gold-600/30 px-4 py-3 text-xs uppercase tracking-widest text-ivory-muted transition hover:border-gold-400 hover:text-gold-400"
-            >
-              View Latest Request
-            </Link>
-          </section>
-        ) : (
-          <ReturnRequestForm orderId={order.id} items={order.order_items ?? []} />
-        )}
+        <div className="space-y-6">
+          {hasReturnRequests && (
+            <section className="border border-gold-600/20 bg-wine-900 p-6">
+              <div className="mb-4 flex items-center gap-3">
+                <RotateCcw size={18} className="text-gold-400" />
+                <h2 className="font-serif text-xl font-light text-ivory">Return Started</h2>
+              </div>
+              <p className="text-sm leading-relaxed text-ivory-muted">
+                {returnableItems.length > 0
+                  ? 'This order already has a return request. You can review it below, or request a return for the remaining items.'
+                  : 'This order already has a return request. Review the existing RMA below.'}
+              </p>
+              <Link
+                href={`/returns/${returnRequests[0].id}`}
+                className="mt-5 inline-flex items-center justify-center border border-gold-600/30 px-4 py-3 text-xs uppercase tracking-widest text-ivory-muted transition hover:border-gold-400 hover:text-gold-400"
+              >
+                View Latest Request
+              </Link>
+            </section>
+          )}
+          {(!hasReturnRequests || returnableItems.length > 0) && (
+            <ReturnRequestForm orderId={order.id} items={returnableItems} />
+          )}
+        </div>
 
         <section className="h-full border border-gold-600/20 bg-wine-900 p-6">
           <div className="mb-4 flex items-center gap-3">

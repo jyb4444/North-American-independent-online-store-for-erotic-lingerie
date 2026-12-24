@@ -49,6 +49,7 @@ let referralCustomers: { id: string; email: string; verifiedEmail: boolean }[] =
 let referralOrders: Record<string, unknown>[] = [];
 let rewardScopes = ['read_customers','read_orders','read_all_orders','read_discounts','write_discounts'];
 let uncertainCreate = false;
+let dropReturnSync = false;
 const discounts = new Map<string, { id: string; codeDiscount: Record<string, unknown> }>();
 function snapshot(input: Record<string, unknown>) {
   const gets=input.customerGets as { value: { discountAmount: { amount: string; appliesOnEachItem: boolean } } };
@@ -188,13 +189,22 @@ const server = http.createServer(async (req, res) => {
     for await (const chunk of req) chunks.push(chunk as Buffer);
     const adminBody = JSON.parse(Buffer.concat(chunks).toString('utf8')) as GraphQLRequest;
     adminRecorded.push(adminBody);
+    if (dropReturnSync && /mutation\s+SyncReturnRequest\b/.test(adminBody.query)) {
+      req.socket.destroy(); // a network failure, not a Shopify error response
+      return;
+    }
     const response=adminResponse(adminBody);
     if(uncertainCreate && /mutation\s+CreateRewardDiscount\b/.test(adminBody.query)) {
       uncertainCreate=false;setTimeout(()=>send(res,200,response),7000);return;
     }
     return send(res, 200, response);
   }
+  if (req.method === 'POST' && req.url === '/__admin-drop-return-sync') {
+    dropReturnSync = true;
+    return send(res, 200, { ok: true });
+  }
   if (req.method === 'POST' && req.url === '/__reset') {
+    dropReturnSync = false;
     recorded = [];
     adminRecorded = [];
     discounts.clear();referralCustomers=[];referralOrders=[];rewardScopes=['read_customers','read_orders','read_all_orders','read_discounts','write_discounts'];uncertainCreate=false;

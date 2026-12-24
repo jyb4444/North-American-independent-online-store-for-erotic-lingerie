@@ -17,6 +17,16 @@ test('tampered attribution cannot claim another account', () => {
   assert.equal(readOrderAttribution([{ ...attribute, value: `${attribute.value}x` }]), null);
 });
 
+test('attribution stays valid for later updates of an order placed in time', () => {
+  const issuedAt = Date.now() - 60 * 24 * 60 * 60 * 1000;
+  const attribute = createOrderAttribution(USER, issuedAt)!;
+  assert.equal(readOrderAttribution([attribute], new Date(issuedAt + 60 * 60 * 1000).toISOString()), USER);
+  assert.equal(readOrderAttribution([attribute], new Date(issuedAt + 8 * 24 * 60 * 60 * 1000).toISOString()), null);
+  // Without a usable creation time the token is judged against the current time.
+  assert.equal(readOrderAttribution([attribute]), null);
+  assert.equal(readOrderAttribution([attribute], 'not a date'), null);
+});
+
 test('expired attribution cannot claim an account', () => {
   const issuedAt = Date.UTC(2026, 9, 1);
   const attribute = createOrderAttribution(USER, issuedAt)!;

@@ -178,7 +178,7 @@ export default function QuickViewModal({ product, onClose }: Props) {
 
           {/* Info */}
           <div className="flex flex-1 flex-col gap-4 overflow-y-auto p-6">
-            {showColorSelector && <div>
+            <div>
               <p className="text-xs font-medium uppercase tracking-[0.14em] text-gold-400">{product.category}</p>
               <div className="mt-1 flex items-start justify-between gap-3">
                 <h2 id="quick-view-title" className="font-serif text-2xl font-light text-ivory">{product.title}</h2>
@@ -203,10 +203,10 @@ export default function QuickViewModal({ product, onClose }: Props) {
                   </>
                 )}
               </div>
-            </div>}
+            </div>
 
             {/* Color */}
-            <div>
+            {showColorSelector && <div>
               <p className="mb-2 text-sm font-medium uppercase tracking-[0.1em] text-ivory-muted">
                 Color{selectedColor ? ` — ${selectedColor}` : ''}
               </p>
@@ -225,7 +225,7 @@ export default function QuickViewModal({ product, onClose }: Props) {
                   />
                 ))}
               </div>
-            </div>
+            </div>}
 
             {/* Size */}
             <div>

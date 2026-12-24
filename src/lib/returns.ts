@@ -108,6 +108,34 @@ const ITEM_CONDITIONS: readonly ItemCondition[] = [
 ];
 // Requests in these states no longer hold the items they listed.
 const INACTIVE_REQUEST_STATUSES = ['rejected', 'closed'];
+
+type RequestHold = {
+  status: string;
+  items: Array<{ orderItemId: string; quantity: number }>;
+  events: Array<{ event_type: string; title: string }>;
+};
+
+/**
+ * How many of each order item can still be requested. Rejected and cancelled requests release
+ * their items; a request closed after its refund does not, because those items were returned.
+ */
+export function remainingReturnQuantities(
+  orderItems: Array<{ id: string; quantity: number }>,
+  requests: RequestHold[],
+): Map<string, number> {
+  const remaining = new Map(orderItems.map((item) => [item.id, item.quantity]));
+  for (const request of requests) {
+    // update_return_request_admin records each merchant step as "Request <status>".
+    const refunded = request.events.some((event) =>
+      event.event_type === 'merchant_update' && event.title === 'Request refunded');
+    if (INACTIVE_REQUEST_STATUSES.includes(request.status) && !refunded) continue;
+    for (const item of request.items) {
+      const current = remaining.get(item.orderItemId);
+      if (current !== undefined) remaining.set(item.orderItemId, Math.max(0, current - item.quantity));
+    }
+  }
+  return remaining;
+}
 const MAX_MEDIA = 6;
 
 function oneOf<T extends string>(value: unknown, allowed: readonly T[], label: string): T {
@@ -240,24 +268,22 @@ export async function createReturnRequest(input: CreateReturnRequestInput): Prom
   const orderWithItems = order as OrderWithShipments;
   const itemMap = new Map((orderWithItems.order_items ?? []).map((item) => [item.id, item]));
 
-  // Quantities already held by this order's other active requests.
+  // Quantities not already held by this order's other requests.
   const { data: activeRequests, error: activeError } = await supabase
     .from('return_requests')
-    .select('status, return_request_items(order_item_id, quantity)')
+    .select('status, return_request_items(order_item_id, quantity), return_request_events(event_type, title)')
     .eq('order_id', input.orderId);
   if (activeError) throw new Error(activeError.message);
-  const alreadyRequested = new Map<string, number>();
-  for (const request of activeRequests ?? []) {
-    if (INACTIVE_REQUEST_STATUSES.includes(request.status)) continue;
-    for (const item of request.return_request_items ?? []) {
-      alreadyRequested.set(item.order_item_id, (alreadyRequested.get(item.order_item_id) ?? 0) + item.quantity);
-    }
-  }
+  const remainingQuantities = remainingReturnQuantities(orderWithItems.order_items ?? [], (activeRequests ?? []).map((request) => ({
+    status: request.status,
+    items: (request.return_request_items ?? []).map((item) => ({ orderItemId: item.order_item_id, quantity: item.quantity })),
+    events: request.return_request_events ?? [],
+  })));
 
   for (const item of requestedItems) {
     const orderItem = itemMap.get(item.orderItemId);
     if (!orderItem) throw new Error('One or more selected items are not part of this order.');
-    const remaining = orderItem.quantity - (alreadyRequested.get(item.orderItemId) ?? 0);
+    const remaining = remainingQuantities.get(item.orderItemId) ?? 0;
     if (item.quantity > remaining) {
       throw new Error(remaining > 0
         ? `${orderItem.title}: only ${remaining} more can be requested (some are already in another request).`
@@ -334,7 +360,12 @@ export async function createReturnRequest(input: CreateReturnRequestInput): Prom
   await syncRequestToShopify(requestId, orderWithItems.shopify_order_id);
   const created = await getReturnRequestById(requestId, input.userId);
   if (!created) throw new Error('Return request could not be loaded.');
-  await sendReturnNotifications(created, input.userId);
+  try {
+    await sendReturnNotifications(created, input.userId);
+  } catch (error) {
+    // The request is saved: a notification problem must not be reported as a failed submission.
+    console.error('Return request notifications failed:', { requestNumber: created.request_number, error });
+  }
   return created;
 }
 
@@ -495,7 +526,16 @@ export async function cancelReturnRequest(input: {
   return getReturnRequestById(input.returnRequestId, input.userId);
 }
 
+/** Best effort: the request is already committed, so a Shopify outage must never fail the caller. */
 async function syncRequestToShopify(returnRequestId: string, shopifyOrderId: string) {
+  try {
+    await pushRequestToShopify(returnRequestId, shopifyOrderId);
+  } catch (error) {
+    console.error('Return request Shopify sync failed:', { returnRequestId, error });
+  }
+}
+
+async function pushRequestToShopify(returnRequestId: string, shopifyOrderId: string) {
   const supabase = createAdminClient();
   const request = await getReturnRequestById(returnRequestId);
   if (!request) return;
@@ -508,7 +548,11 @@ async function syncRequestToShopify(returnRequestId: string, shopifyOrderId: str
     reason: request.reason,
     desiredResolution: request.desired_resolution,
     itemTitles: request.return_request_items.map((item) => item.order_items.title),
-  });
+  }).catch((error: unknown) => ({
+    // Timeouts and network errors are thrown; record them like any other failed sync.
+    skipped: false,
+    error: error instanceof Error ? error.message : 'Shopify request failed',
+  }));
 
   await supabase
     .from('return_requests')
