@@ -17,9 +17,15 @@ export function createOrderAttribution(userId: string, now = Date.now()): { key:
   return { key: KEY, value: `v2.${payload}.${signature}` };
 }
 
-export function readOrderAttribution(attributes: Array<{ key?: string | null; name?: string | null; value?: string | null }> | null | undefined, now = Date.now()): string | null {
+/**
+ * Returns the account that started this checkout. Pass the order's creation time: the token only
+ * has to be fresh when the order was placed, not when a later update (shipping, refund) arrives.
+ */
+export function readOrderAttribution(attributes: Array<{ key?: string | null; name?: string | null; value?: string | null }> | null | undefined, orderCreatedAt?: string | number | null): string | null {
   const key = secret();
   if (!key) return null;
+  const createdAt = typeof orderCreatedAt === 'string' ? Date.parse(orderCreatedAt) : orderCreatedAt;
+  const now = typeof createdAt === 'number' && Number.isFinite(createdAt) ? createdAt : Date.now();
   const token = attributes?.find((item) => (item.key ?? item.name) === KEY)?.value;
   const match = token?.match(/^v2\.([0-9a-f-]{36})\.(\d{10})\.([A-Za-z0-9_-]+)$/i);
   if (!match) return null;

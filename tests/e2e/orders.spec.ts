@@ -3,6 +3,7 @@ import { admin } from '../helpers/supabase';
 import { SEED, USERS } from '../helpers/seed';
 import { expect, signIn, test } from './fixtures';
 import { clearOutbox, readOutbox } from '../helpers/outbox';
+import { dropReturnSyncs, resetShopifyMock } from '../helpers/shopify-mock';
 
 async function aliceOrderId() {
   const { data } = await admin().from('orders').select('id').eq('shopify_order_id', SEED.aliceOrderShopifyId).single();
@@ -60,6 +61,61 @@ test('a return can be requested, viewed and cancelled', async ({ page }) => {
   await page.getByRole('button', { name: 'Cancel Request' }).click();
   await expect(page.getByText('closed').first()).toBeVisible();
   await expect(page.getByRole('button', { name: 'Cancel Request' })).toHaveCount(0);
+});
+
+test('remaining items can be returned later, and cancelled items become available again', async ({ page }) => {
+  page.on('dialog', (dialog) => dialog.accept());
+  await signIn(page, USERS.alice);
+  const orderUrl = `/orders/${await aliceOrderId()}`;
+  const robe = page.getByRole('button', { name: 'Select E2E Satin Robe' });
+  const thong = page.getByRole('button', { name: 'Select E2E Lace Thong' });
+  const reason = page.locator('select').filter({ has: page.locator('option', { hasText: 'Quality issue' }) });
+
+  await page.goto(orderUrl);
+  await robe.click();
+  await reason.selectOption({ label: 'Size or fit' });
+  await page.getByRole('button', { name: 'Submit Return Request' }).click();
+  await expect(page.getByRole('heading', { name: 'Return Started' })).toBeVisible();
+  await expect(robe).toHaveCount(0);
+
+  await thong.click();
+  await reason.selectOption({ label: 'Changed mind' });
+  await page.getByRole('button', { name: 'Submit Return Request' }).click();
+  await expect(page.getByRole('heading', { name: 'Request a Return' })).toHaveCount(0);
+  const { data: requests } = await admin().from('return_requests').select('id').eq('order_id', await aliceOrderId());
+  expect(requests).toHaveLength(2);
+
+  await page.goto(`/returns/${requests![0].id}`);
+  await page.getByRole('button', { name: 'Cancel Request' }).click();
+  await expect(page.getByText('closed').first()).toBeVisible();
+  await page.goto(orderUrl);
+  await expect(page.getByRole('heading', { name: 'Request a Return' })).toBeVisible();
+  expect(await robe.count() + await thong.count()).toBe(1);
+});
+
+test('a Shopify outage does not fail a saved return or its cancellation', async ({ page }) => {
+  page.on('dialog', (dialog) => dialog.accept());
+  await dropReturnSyncs();
+  try {
+    await signIn(page, USERS.alice);
+    await page.goto(`/orders/${await aliceOrderId()}`);
+    await page.getByRole('button', { name: 'Select E2E Satin Robe' }).click();
+    await page.locator('select').filter({ has: page.locator('option', { hasText: 'Quality issue' }) }).selectOption({ label: 'Size or fit' });
+    await page.getByRole('button', { name: 'Submit Return Request' }).click();
+    await expect(page.getByRole('heading', { name: 'Return Started' })).toBeVisible();
+
+    const { data: request } = await admin().from('return_requests')
+      .select('id, request_number, shopify_sync_status').eq('order_id', await aliceOrderId()).single();
+    expect(request!.shopify_sync_status).toBe('failed');
+    const emails = (await readOutbox()).filter((email) => email.subject.includes(request!.request_number));
+    expect(emails.map((email) => email.to).sort()).toEqual([USERS.alice, process.env.CONTACT_RECIPIENT_EMAIL].sort());
+
+    await page.goto(`/returns/${request!.id}`);
+    await page.getByRole('button', { name: 'Cancel Request' }).click();
+    await expect(page.getByText('closed').first()).toBeVisible();
+  } finally {
+    await resetShopifyMock();
+  }
 });
 
 test('return photos can be selected, uploaded and stored privately', async ({ page }) => {

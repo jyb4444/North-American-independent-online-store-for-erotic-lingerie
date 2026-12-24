@@ -7,6 +7,14 @@ import { sendRestockAlertEmail, sendReturnRequestConfirmation, sendReturnRequest
 import { replayPendingFulfillments } from '@/lib/shopify/webhook-inbox';
 
 export const runtime = 'nodejs';
+export const maxDuration = 60;
+
+// The job runs once a day, so one run has to drain the queue. Stop early enough to finish the
+// current batch within maxDuration, and stay under the email provider's 2 requests per second.
+const BATCH_SIZE = 10;
+const LAST_BATCH_START_MS = 40_000;
+const SEND_INTERVAL_MS = 550;
+
 type Job = { id: string; kind: string; payload: Record<string, unknown>; attempts: number; lease_token: string };
 const text = (value: unknown) => typeof value === 'string' ? value : '';
 
@@ -54,39 +62,48 @@ async function queueAvailableRestock() {
 }
 
 export async function GET(req: Request) {
+  const startedAt = Date.now();
   if (!isAuthorizedCronRequest(req)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   await queueAvailableRestock();
   const fulfillmentReplay = await replayPendingFulfillments();
   const db = createAdminClient();
-  const { data, error } = await db.rpc('lease_notification_jobs' as never, { p_limit: 25 } as never) as { data: Job[] | null; error: { message: string } | null };
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-  let sent = 0; let failed = 0;
-  for (const job of data ?? []) {
-    if (job.kind === 'newsletter_confirmation' || job.kind === 'newsletter_welcome') {
-      await db.from('notification_jobs' as never).update({
-        status: 'manual_review', lease_token: null, lease_until: null,
-        last_error: 'Newsletter delivery retired; message not sent',
-        payload: {},
-      } as never).eq('id', job.id).eq('lease_token', job.lease_token);
-      continue;
-    }
-    try {
-      const result = await deliverJob(job);
-      await db.from('notification_jobs' as never).update({ status: 'sent', provider_message_id: result.id, sent_at: new Date().toISOString(), lease_token: null, lease_until: null, last_error: null } as never).eq('id', job.id).eq('lease_token', job.lease_token);
-      if (job.kind === 'shipment_created') {
-        await db.from('notification_logs').insert({
-          order_id: text(job.payload.orderId), shipment_id: text(job.payload.shipmentId), channel: 'email',
-          event_type: 'shipment_created', recipient: text(job.payload.to), provider_message_id: result.id,
-        });
+  let processed = 0; let sent = 0; let failed = 0; let lastSendAt = 0;
+  // Failed jobs are rescheduled into the future, so they are not leased again by this loop.
+  while (Date.now() - startedAt < LAST_BATCH_START_MS) {
+    const { data, error } = await db.rpc('lease_notification_jobs' as never, { p_limit: BATCH_SIZE } as never) as { data: Job[] | null; error: { message: string } | null };
+    if (error) return NextResponse.json({ error: error.message, processed, sent, failed }, { status: 500 });
+    if (!data?.length) break;
+    processed += data.length;
+    for (const job of data) {
+      if (job.kind === 'newsletter_confirmation' || job.kind === 'newsletter_welcome') {
+        await db.from('notification_jobs' as never).update({
+          status: 'manual_review', lease_token: null, lease_until: null,
+          last_error: 'Newsletter delivery retired; message not sent',
+          payload: {},
+        } as never).eq('id', job.id).eq('lease_token', job.lease_token);
+        continue;
       }
-      const alertId = text(job.payload.alertId);
-      if (alertId) await db.from('restock_alerts').update({ notified: true, last_error: null }).eq('id', alertId);
-      sent++;
-    } catch (error) {
-      const exhausted = job.attempts >= 8;
-      await db.from('notification_jobs' as never).update({ status: exhausted ? 'manual_review' : 'failed', next_attempt_at: retryAt(job.attempts), last_error: error instanceof Error ? error.message.slice(0, 500) : 'Delivery failed', lease_token: null, lease_until: null } as never).eq('id', job.id).eq('lease_token', job.lease_token);
-      failed++;
+      try {
+        const wait = lastSendAt + SEND_INTERVAL_MS - Date.now();
+        if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
+        lastSendAt = Date.now();
+        const result = await deliverJob(job);
+        await db.from('notification_jobs' as never).update({ status: 'sent', provider_message_id: result.id, sent_at: new Date().toISOString(), lease_token: null, lease_until: null, last_error: null } as never).eq('id', job.id).eq('lease_token', job.lease_token);
+        if (job.kind === 'shipment_created') {
+          await db.from('notification_logs').insert({
+            order_id: text(job.payload.orderId), shipment_id: text(job.payload.shipmentId), channel: 'email',
+            event_type: 'shipment_created', recipient: text(job.payload.to), provider_message_id: result.id,
+          });
+        }
+        const alertId = text(job.payload.alertId);
+        if (alertId) await db.from('restock_alerts').update({ notified: true, last_error: null }).eq('id', alertId);
+        sent++;
+      } catch (error) {
+        const exhausted = job.attempts >= 8;
+        await db.from('notification_jobs' as never).update({ status: exhausted ? 'manual_review' : 'failed', next_attempt_at: retryAt(job.attempts), last_error: error instanceof Error ? error.message.slice(0, 500) : 'Delivery failed', lease_token: null, lease_until: null } as never).eq('id', job.id).eq('lease_token', job.lease_token);
+        failed++;
+      }
     }
   }
-  return NextResponse.json({ processed: data?.length ?? 0, sent, failed, fulfillmentReplay });
+  return NextResponse.json({ processed, sent, failed, fulfillmentReplay });
 }

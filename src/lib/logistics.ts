@@ -77,6 +77,7 @@ type ShopifyOrderPayload = {
   currency_code?: string | null;
   processed_at?: string | null;
   updated_at?: string | null;
+  created_at?: string | null;
   fulfillments?: ShopifyFulfillmentPayload[];
   line_items?: ShopifyLineItemPayload[];
   note_attributes?: Array<{ name?: string | null; value?: string | null }>;
@@ -262,6 +263,14 @@ async function getUserIdForEmail(email: string): Promise<string | null> {
   return typeof data === 'string' ? data : null;
 }
 
+/** An order that already belongs to an account stays there, e.g. after that account changes its email. */
+async function getOrderOwner(shopifyOrderId: string): Promise<string | null> {
+  const { data, error } = await createAdminClient()
+    .from('orders').select('user_id').eq('shopify_order_id', shopifyOrderId).maybeSingle();
+  if (error) throw new Error('Order owner lookup failed');
+  return data?.user_id ?? null;
+}
+
 export async function upsertOrderFromShopify(payload: ShopifyOrderPayload): Promise<OrderWithShipments | null> {
   const shopifyOrderId = canonicalShopifyId(payload.id ?? payload.admin_graphql_api_id, 'Order');
   const email = (payload.email ?? payload.contact_email ?? '').trim().toLowerCase();
@@ -270,8 +279,8 @@ export async function upsertOrderFromShopify(payload: ShopifyOrderPayload): Prom
   if (!shopifyOrderId || !email || !orderNumber) return null;
 
   const supabase = createAdminClient();
-  const attributedUserId = readOrderAttribution(payload.note_attributes);
-  const userId = attributedUserId ?? await getUserIdForEmail(email);
+  const attributedUserId = readOrderAttribution(payload.note_attributes, payload.created_at);
+  const userId = attributedUserId ?? await getOrderOwner(shopifyOrderId) ?? await getUserIdForEmail(email);
   const parsedUpdatedAt = Date.parse(payload.updated_at ?? '');
   const shopifyUpdatedAt = Number.isFinite(parsedUpdatedAt)
     ? new Date(parsedUpdatedAt).toISOString()
@@ -433,8 +442,9 @@ export async function syncShopifyOrdersForUser(input: {
 
   let synced = 0;
   for (const order of result.data?.orders.nodes ?? []) {
-    const attributedUserId = readOrderAttribution(order.customAttributes);
-    if (attributedUserId !== input.userId && order.email?.trim().toLowerCase() !== email) continue;
+    // A signed checkout attribution outranks the email typed at checkout.
+    const attributedUserId = readOrderAttribution(order.customAttributes, order.createdAt);
+    if (attributedUserId ? attributedUserId !== input.userId : order.email?.trim().toLowerCase() !== email) continue;
     const upserted = await upsertAdminOrderForUser(order, input.userId);
     if (upserted) synced += 1;
   }

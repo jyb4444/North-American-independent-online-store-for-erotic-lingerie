@@ -24,6 +24,8 @@ type SelectedItem = {
   quantity: number;
 };
 
+const UNSELECTED: SelectedItem = { selected: false, quantity: 1 };
+
 function initialSelectedState(items: OrderItem[]) {
   return Object.fromEntries(items.map((item) => [item.id, {
     selected: false,
@@ -173,7 +175,8 @@ export default function ReturnRequestForm({
 
       <div className="space-y-3">
         {items.map((item) => {
-          const state = selected[item.id];
+          // Items can change after a refresh (a request was submitted or cancelled).
+          const state = selected[item.id] ?? UNSELECTED;
           return (
             <div key={item.id} className="border border-gold-600/15 bg-wine-950/40 p-4">
               <div className="flex gap-3">
@@ -182,7 +185,7 @@ export default function ReturnRequestForm({
                   aria-label={`Select ${item.title}`}
                   onClick={() => setSelected((current) => ({
                     ...current,
-                    [item.id]: { ...current[item.id], selected: !current[item.id].selected },
+                    [item.id]: { ...UNSELECTED, ...current[item.id], selected: !current[item.id]?.selected },
                   }))}
                   className={`mt-0.5 flex h-6 w-6 flex-shrink-0 items-center justify-center border transition ${
                     state.selected ? 'border-gold-400 bg-gold-400 text-wine-950' : 'border-gold-600/40 text-transparent'

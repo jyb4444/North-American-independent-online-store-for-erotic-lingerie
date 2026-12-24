@@ -53,3 +53,8 @@ export async function recordedDiscountCreates(): Promise<Record<string, unknown>
 export async function failNextDiscountCreate() {
   await fetch(`${MOCK_URL}/__admin-fail`, { method: 'POST' });
 }
+
+/** Drops the connection on every return-request sync until the next reset (Shopify outage). */
+export async function dropReturnSyncs() {
+  await fetch(`${MOCK_URL}/__admin-drop-return-sync`, { method: 'POST' });
+}

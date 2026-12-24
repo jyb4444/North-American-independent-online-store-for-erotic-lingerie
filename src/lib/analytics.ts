@@ -1,4 +1,4 @@
-import posthog from 'posthog-js';
+import posthog, { type CaptureResult } from 'posthog-js';
 import type { Product, ProductVariant, CartItem } from '@/types';
 
 function priceBucket(price: number) {
@@ -30,6 +30,55 @@ function safePagePath(path: string) {
   return pathname;
 }
 
+function safeAnalyticsUrl(value: string) {
+  try {
+    const url = new URL(value);
+    return `${url.origin}${safePagePath(url.pathname)}`;
+  } catch {
+    return undefined; // e.g. PostHog's "$direct" referrer marker, or not a URL
+  }
+}
+
+function safeAnalyticsProperties(properties: Record<string, unknown>): Record<string, unknown> {
+  return Object.fromEntries(Object.entries(properties).flatMap(([key, value]) => {
+    if (key === 'title' || key === '$title') return []; // page titles contain product names
+    if (value && typeof value === 'object' && !Array.isArray(value)) {
+      return [[key, safeAnalyticsProperties(value as Record<string, unknown>)]];
+    }
+    if (typeof value !== 'string') return [[key, value]];
+    if (/pathname/i.test(key)) return [[key, safePagePath(value)]];
+    return [[key, safeAnalyticsUrl(value) ?? value]];
+  }));
+}
+
+/**
+ * PostHog adds the full page address, referrer and title to every event by itself. Reduce them to
+ * the same generic paths as our own events, so product pages and private tracking links never leave.
+ */
+export function sanitizeAnalyticsEvent(event: CaptureResult | null): CaptureResult | null {
+  if (!event) return null;
+  const sanitized = { ...event, properties: safeAnalyticsProperties(event.properties) };
+  if (event.$set) sanitized.$set = safeAnalyticsProperties(event.$set);
+  if (event.$set_once) sanitized.$set_once = safeAnalyticsProperties(event.$set_once);
+  return sanitized;
+}
+
+export const ANALYTICS_PRIVACY_OPTIONS = {
+  // Only the explicit events in `track` are sent. Automatic capture reads button text and links,
+  // which name products and sizes.
+  autocapture: false,
+  capture_pageview: false, // handled manually via Next.js router
+  capture_pageleave: false,
+  capture_dead_clicks: false,
+  capture_heatmaps: false,
+  capture_performance: false,
+  capture_exceptions: false,
+  disable_session_recording: true,
+  disable_surveys: true,
+  advanced_disable_flags: true, // feature flags are unused; stops remote config re-enabling the above
+  before_send: sanitizeAnalyticsEvent,
+} as const;
+
 function capture(event: string, properties?: Record<string, unknown>) {
   const safeProperties = properties
     ? Object.fromEntries(Object.entries(properties).filter(([key]) => !SENSITIVE_ANALYTICS_KEYS.has(key)))
@@ -54,8 +103,8 @@ export function initAnalytics() {
 
   posthog.init(process.env.NEXT_PUBLIC_POSTHOG_KEY, {
     api_host: process.env.NEXT_PUBLIC_POSTHOG_HOST ?? 'https://app.posthog.com',
-    capture_pageview: false, // handled manually via Next.js router
     persistence: 'localStorage',
+    ...ANALYTICS_PRIVACY_OPTIONS,
   });
 }
 
