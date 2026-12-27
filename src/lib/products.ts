@@ -395,6 +395,11 @@ export async function getCollectionByHandle(handle: string): Promise<Collection 
   const local = mockGetCollection(handle);
   if (local) return local;
 
+  // Linked from the 404 page and the welcome email, so it must work without a Shopify collection.
+  if (handle === 'new-arrivals') {
+    return { id: 'new-arrivals', handle, title: 'New Arrivals', description: 'The newest styles in the collection.', productCount: 0 };
+  }
+
   return categoryCollection(handle);
 }
 

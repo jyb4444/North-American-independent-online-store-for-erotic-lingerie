@@ -102,7 +102,7 @@ export default function WishlistPage() {
         <>
           <div className="mb-6 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
             <p className="text-xs text-ivory-dim">{items.length} saved style{items.length !== 1 ? 's' : ''}</p>
-            {message && <p className="text-xs text-green-400">{message}</p>}
+            {message && <p className="text-xs text-green-700">{message}</p>}
           </div>
           <div className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4">
             {items.map((item) => (

@@ -112,6 +112,7 @@ export default function ReviewSection({ productId, productHandle, seedRating = 0
 
   const [reviews, setReviews] = useState<Review[]>([]);
   const [pendingReviews, setPendingReviews] = useState<Review[]>([]);
+  const [ratingCounts, setRatingCounts] = useState<Record<string, number> | null>(null);
   const [reviewsLoading, setReviewsLoading] = useState(true);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -167,8 +168,8 @@ export default function ReviewSection({ productId, productHandle, seedRating = 0
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setReviewsLoading(true);
     fetch(`/api/reviews?product_id=${encodeURIComponent(productId)}`, { signal: ac.signal })
-      .then((res) => res.json() as Promise<{ reviews?: Review[]; nextCursor?: string | null }>)
-      .then((data) => { if (!ac.signal.aborted) { setReviews(data.reviews ?? []); setNextCursor(data.nextCursor ?? null); } })
+      .then((res) => res.json() as Promise<{ reviews?: Review[]; nextCursor?: string | null; ratingCounts?: Record<string, number> }>)
+      .then((data) => { if (!ac.signal.aborted) { setReviews(data.reviews ?? []); setNextCursor(data.nextCursor ?? null); setRatingCounts(data.ratingCounts ?? null); } })
       .catch(() => {})
       .finally(() => { if (!ac.signal.aborted) setReviewsLoading(false); });
 
@@ -193,19 +194,21 @@ export default function ReviewSection({ productId, productHandle, seedRating = 0
     }
   }
 
-  const totalCount = reviews.length > 0 ? reviews.length : seedCount;
+  // The server counts every published rating; `reviews` is only the pages loaded so far.
+  const dist = [5, 4, 3, 2, 1].map((star) => ({
+    star,
+    count: ratingCounts ? ratingCounts[star] ?? 0 : reviews.filter((r) => r.rating === star).length,
+  }));
+  const ratedCount = dist.reduce((sum, { count }) => sum + count, 0);
+  const totalCount = ratedCount > 0 ? ratedCount : seedCount;
   const pendingIds = new Set(pendingReviews.map((review) => review.id));
   const visibleReviews = [
     ...pendingReviews,
     ...reviews.filter((review) => !pendingIds.has(review.id)),
   ];
-  const avgRating = reviews.length > 0
-    ? reviews.reduce((s, r) => s + r.rating, 0) / reviews.length
+  const avgRating = ratedCount > 0
+    ? dist.reduce((sum, { star, count }) => sum + star * count, 0) / ratedCount
     : seedRating;
-  const dist = [5, 4, 3, 2, 1].map((star) => ({
-    star,
-    count: reviews.filter((r) => r.rating === star).length,
-  }));
 
   function replacePreviewUrls(setter: React.Dispatch<React.SetStateAction<string[]>>, urls: string[]) {
     setter((current) => {
@@ -402,7 +405,7 @@ export default function ReviewSection({ productId, productHandle, seedRating = 0
           </div>
           <div className="mt-5 space-y-2">
             {dist.map(({ star, count }) => (
-              <RatingBar key={star} label={`${star}`} count={count} total={reviews.length || totalCount} />
+              <RatingBar key={star} label={`${star}`} count={count} total={totalCount} />
             ))}
           </div>
           <p className="mt-4 border-t border-gold-600/15 pt-4 text-xs leading-5 text-ivory-dim">

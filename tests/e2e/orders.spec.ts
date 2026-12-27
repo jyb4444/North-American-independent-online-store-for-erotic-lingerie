@@ -1,6 +1,6 @@
 /** Order history, order detail, returns and package tracking. Uses Alice's seeded order #1001. */
 import { admin } from '../helpers/supabase';
-import { SEED, USERS } from '../helpers/seed';
+import { SEED, USERS, userIdFor } from '../helpers/seed';
 import { expect, signIn, test } from './fixtures';
 import { clearOutbox, readOutbox } from '../helpers/outbox';
 import { dropReturnSyncs, resetShopifyMock } from '../helpers/shopify-mock';
@@ -119,7 +119,7 @@ test('a Shopify outage does not fail a saved return or its cancellation', async 
   }
 });
 
-test('return photos can be selected, uploaded and stored privately', async ({ page }) => {
+test('return photos can be selected, uploaded and stored privately', async ({ page, browser }) => {
   await signIn(page, USERS.alice);
   await page.goto(`/orders/${await aliceOrderId()}`);
   await page.getByRole('button', { name: 'Select E2E Satin Robe' }).click();
@@ -140,7 +140,24 @@ test('return photos can be selected, uploaded and stored privately', async ({ pa
   const { data: signed, error } = await admin().storage.from('returns').createSignedUrl(data!.media_urls[0], 60);
   expect(error).toBeNull();
   expect(signed?.signedUrl).toContain('/storage/v1/object/sign/returns/');
-  await admin().storage.from('returns').remove(data!.media_urls);
+
+  // The merchant can look at the photo from the admin page.
+  const adminId = await userIdFor(USERS.mallory);
+  await admin().auth.admin.updateUserById(adminId, { app_metadata: { role: 'admin' } });
+  const context = await browser.newContext({ baseURL: new URL(page.url()).origin });
+  await context.addCookies([{ name: 'velour_age_verified', value: '1', url: new URL(page.url()).origin }]);
+  try {
+    const merchant = await context.newPage();
+    await signIn(merchant, USERS.mallory);
+    await merchant.goto('/admin/returns');
+    const photo = merchant.getByRole('img', { name: 'Return photo 1' });
+    await expect(photo).toBeVisible();
+    expect(await photo.getAttribute('src')).toContain('/storage/v1/object/sign/returns/');
+  } finally {
+    await context.close();
+    await admin().auth.admin.updateUserById(adminId, { app_metadata: { role: null } });
+    await admin().storage.from('returns').remove(data!.media_urls);
+  }
 });
 
 test('an underwear return is submitted for merchant review without an automated rejection', async ({ page }) => {

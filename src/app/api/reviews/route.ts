@@ -62,10 +62,23 @@ export async function GET(req: Request) {
   })));
   const responseFor = async (rows: Record<string, unknown>[]) => {
     const page = rows.slice(0, pageSize);
+    const [reviews, ratingCounts] = await Promise.all([presentReviews(page), cursor ? null : countRatings()]);
     return NextResponse.json({
-      reviews: await presentReviews(page),
+      reviews,
       nextCursor: rows.length > pageSize ? encodeCursor(page.at(-1)) : null,
+      ...(ratingCounts ? { ratingCounts } : {}),
     });
+  };
+  // Published ratings per star over all pages; the list itself only holds one page.
+  const countRatings = async (): Promise<Record<number, number> | null> => {
+    const counts = await Promise.all([1, 2, 3, 4, 5].map((rating) => reader
+      .from('reviews')
+      .select('id', { count: 'exact', head: true })
+      .eq('product_id', productId)
+      .eq('approved', true)
+      .eq('rating', rating)));
+    if (counts.some(({ error }) => error)) return null;
+    return Object.fromEntries(counts.map(({ count }, index) => [index + 1, count ?? 0]));
   };
 
   const approvedBaseQuery = () => {

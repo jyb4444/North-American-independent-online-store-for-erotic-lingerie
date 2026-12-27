@@ -22,7 +22,7 @@ const PRODUCT_FRAGMENT = `
       edges { node { url altText } }
     }
     tags
-    variants(first: 20) {
+    variants(first: 100) {
       edges {
         node {
           id

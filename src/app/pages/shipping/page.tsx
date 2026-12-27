@@ -3,7 +3,7 @@ export default function ShippingPage() {
     <div className="mx-auto max-w-2xl px-4 py-16 sm:px-6">
       <p className="mb-2 text-xs font-medium uppercase tracking-[0.3em] text-gold-400">Help</p>
       <h1 className="font-serif text-4xl font-light text-ivory">Shipping & Fulfillment</h1>
-      <div className="mx-auto mt-4 mb-10 h-px w-12 bg-gold-400/40" />
+      <div className="mt-4 mb-10 h-px w-12 bg-gold-400/40" />
 
       <div className="space-y-8 text-sm text-ivory-muted leading-relaxed">
         <section>

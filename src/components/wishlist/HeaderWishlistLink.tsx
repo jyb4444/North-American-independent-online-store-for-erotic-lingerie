@@ -12,7 +12,7 @@ export default function HeaderWishlistLink() {
 
   return (
     <Link
-      href={isAuthenticated ? '/account/wishlist' : '/login'}
+      href={isAuthenticated ? '/account/wishlist' : '/login?redirectTo=%2Faccount%2Fwishlist'}
       prefetch={false}
       aria-label={isAuthenticated ? 'Private wishlist' : 'Sign in to save styles'}
       title={isAuthenticated ? undefined : 'Sign in to save styles'}

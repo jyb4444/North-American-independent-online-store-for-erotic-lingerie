@@ -11,7 +11,12 @@ export type AppliedGiftCard = {
 };
 
 /** A Shopify checkout that was started from this bag and may have become an order. */
-export type PendingCheckout = { cartId: string; startedAt: number };
+export type PendingCheckout = {
+  cartId: string;
+  startedAt: number;
+  /** What was sent to checkout. Missing on checkouts started before this was recorded. */
+  lines?: { variantId: string; quantity: number }[];
+};
 
 type CartState = {
   items: CartItem[];
@@ -25,6 +30,8 @@ type CartState = {
   removeItem: (variantId: string) => void;
   updateQuantity: (variantId: string, quantity: number) => void;
   clearCart: () => void;
+  /** The pending checkout was paid: take out what was bought, keep anything added since. */
+  completeCheckout: () => void;
   openCart: () => void;
   closeCart: () => void;
   totalItems: () => number;
@@ -95,6 +102,18 @@ export const useCartStore = create<CartState>()(
       },
 
       clearCart: () => set({ items: [], giftCard: null, pendingCheckout: null }),
+      completeCheckout: () => set((state) => {
+        const bought = new Map(state.pendingCheckout?.lines?.map((line) => [line.variantId, line.quantity]));
+        return {
+          items: state.pendingCheckout?.lines
+            ? state.items
+              .map((item) => ({ ...item, quantity: item.quantity - (bought.get(item.variantId) ?? 0) }))
+              .filter((item) => item.quantity > 0)
+            : [],
+          giftCard: null,
+          pendingCheckout: null,
+        };
+      }),
       setPendingCheckout: (pendingCheckout) => set({ pendingCheckout }),
       openCart: () => set({ isOpen: true }),
       closeCart: () => set({ isOpen: false }),

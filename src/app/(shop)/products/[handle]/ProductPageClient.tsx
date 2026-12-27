@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import { productImage } from '@/lib/product-display';
 import ProductGallery from '@/components/product/ProductGallery';
 import VariantSelector from '@/components/product/VariantSelector';
 import WishlistButton from '@/components/product/WishlistButton';
@@ -63,7 +64,7 @@ export default function ProductPageClient({ product, relatedProducts }: Props) {
       productId: product.id,
       productHandle: product.handle,
       title: product.title,
-      image: product.images[0],
+      image: productImage(product),
       price: displayedPrice,
       currency: selectedVariant.currency ?? product.currency ?? 'USD',
       stock: selectedVariant.stock,
@@ -117,7 +118,7 @@ export default function ProductPageClient({ product, relatedProducts }: Props) {
               <h1 className="font-serif text-4xl font-light text-ivory">{product.title}</h1>
               <div className="mt-1 flex flex-shrink-0 items-center gap-2">
                 <button onClick={handleShare} title="Share this product" className="text-ivory-dim transition hover:text-gold-400">
-                  {copied ? <Check size={15} className="text-green-400" /> : <Share2 size={15} />}
+                  {copied ? <Check size={15} className="text-green-700" /> : <Share2 size={15} />}
                 </button>
                 <WishlistButton product={product} variant="icon" source="product_detail" />
               </div>
@@ -195,7 +196,7 @@ export default function ProductPageClient({ product, relatedProducts }: Props) {
             disabled={!selectedVariant}
             className={`flex items-center justify-center gap-2.5 py-4 text-sm font-medium uppercase tracking-[0.1em] transition ${
               added
-                ? 'border border-green-600/50 bg-green-900/30 text-green-400'
+                ? 'border border-green-600/50 bg-green-50 text-green-700'
                 : selectedVariant
                 ? 'border border-gold-400 text-gold-400 hover:bg-gold-400 hover:text-wine-950'
                 : 'cursor-not-allowed border border-wine-700 text-wine-600'
@@ -222,7 +223,7 @@ export default function ProductPageClient({ product, relatedProducts }: Props) {
             disabled={!selectedVariant}
             className={`flex flex-shrink-0 items-center gap-2 px-5 py-3 text-sm font-medium uppercase tracking-[0.08em] transition ${
               added
-                ? 'border border-green-600/50 bg-green-900/30 text-green-400'
+                ? 'border border-green-600/50 bg-green-50 text-green-700'
                 : selectedVariant
                 ? 'bg-gold-400 text-wine-950'
                 : 'bg-wine-700 text-wine-500'

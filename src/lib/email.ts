@@ -422,7 +422,7 @@ export async function sendReturnRequestNotification(input: {
     `<li>${escapeHtml(item.title)} × ${escapeHtml(item.quantity)}</li>`
   ).join('');
   const photoRows = input.photoUrls.length
-    ? `<p style="font-family:Arial,sans-serif;font-size:13px;color:${MUTED};">Photos (links expire in 30 minutes):</p><ul>${input.photoUrls.map((url, index) => `<li><a href="${safeUrl(url)}" style="color:${GOLD};">Photo ${index + 1}</a></li>`).join('')}</ul>`
+    ? `<p style="font-family:Arial,sans-serif;font-size:13px;color:${MUTED};">Photos (links expire in 7 days):</p><ul>${input.photoUrls.map((url, index) => `<li><a href="${safeUrl(url)}" style="color:${GOLD};">Photo ${index + 1}</a></li>`).join('')}</ul>`
     : '';
   return deliver({
     to: recipientEmail,

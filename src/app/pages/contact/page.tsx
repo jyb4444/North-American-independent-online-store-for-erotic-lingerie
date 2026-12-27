@@ -82,7 +82,7 @@ export default function ContactPage() {
     <div className="mx-auto max-w-2xl px-4 py-16 sm:px-6">
       <p className="mb-2 text-xs font-medium uppercase tracking-[0.3em] text-gold-400">Help</p>
       <h1 className="font-serif text-4xl font-light text-ivory">Contact Us</h1>
-      <div className="mx-auto mt-4 mb-4 h-px w-12 bg-gold-400/40" />
+      <div className="mt-4 mb-4 h-px w-12 bg-gold-400/40" />
       <p className="mb-10 text-base leading-7 text-ivory-muted">
         We reply within 24 hours. For sizing questions, our{' '}
         <a href="/pages/size-guide" className="text-gold-400 hover:underline">Size Guide</a>{' '}
