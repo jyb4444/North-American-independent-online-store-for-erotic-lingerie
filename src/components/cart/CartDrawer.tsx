@@ -6,12 +6,14 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { useCartStore } from '@/store/cart';
 import { track } from '@/lib/analytics';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import PrivacyTrustBar from '@/components/ui/PrivacyTrustBar';
 import { useCatalog } from '@/hooks/useCatalog';
 import { createClient } from '@/lib/supabase/client';
 import { notifyWishlistChanged, useWishlistSummary } from '@/hooks/useWishlistSummary';
+import { useAccessibleDialog } from '@/components/ui/useAccessibleDialog';
+import { PRODUCT_IMAGE_FALLBACK, productImage } from '@/lib/product-display';
 import type { CartItem, Product } from '@/types';
 
 function isShopifyVariantGid(value?: string) {
@@ -57,7 +59,11 @@ function CheckoutButton({
       if (data.checkoutUrl) {
         // Keep the bag: the shopper may come back without paying. CartSyncProvider clears it
         // once Shopify reports this cart was turned into an order.
-        if (data.cartId) setPendingCheckout({ cartId: data.cartId, startedAt: Date.now() });
+        if (data.cartId) setPendingCheckout({
+          cartId: data.cartId,
+          startedAt: Date.now(),
+          lines: items.map(({ variantId, quantity }) => ({ variantId, quantity })),
+        });
         window.location.href = data.checkoutUrl;
       } else {
         throw new Error(data.error ?? 'Unknown error');
@@ -96,6 +102,8 @@ export default function CartDrawer() {
   const { products: catalog } = useCatalog(isOpen);
   const wishlistSummary = useWishlistSummary(3);
   const router = useRouter();
+  const closeRef = useRef<HTMLButtonElement>(null);
+  const dialogRef = useAccessibleDialog(isOpen, closeCart, closeRef);
   const [movingVariantId, setMovingVariantId] = useState<string | null>(null);
   const [moveErrorVariantId, setMoveErrorVariantId] = useState<string | null>(null);
 
@@ -315,7 +323,7 @@ export default function CartDrawer() {
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             onClick={closeCart}
-            className="fixed inset-0 z-40 bg-wine-950/70 backdrop-blur-sm"
+            className="fixed inset-0 z-[60] bg-wine-950/70 backdrop-blur-sm"
           />
 
           <motion.div
@@ -323,7 +331,9 @@ export default function CartDrawer() {
             animate={{ x: 0 }}
             exit={{ x: '100%' }}
             transition={{ type: 'spring', stiffness: 300, damping: 35 }}
-            className="fixed right-0 top-0 z-50 flex h-full w-full max-w-md flex-col border-l border-gold-600/20 bg-wine-900 shadow-2xl"
+            className="fixed right-0 top-0 z-[70] flex h-full w-full max-w-md flex-col border-l border-gold-600/20 bg-wine-900 shadow-2xl"
+            ref={dialogRef}
+            tabIndex={-1}
             role="dialog"
             aria-modal="true"
             aria-label="Shopping bag"
@@ -341,7 +351,7 @@ export default function CartDrawer() {
                   )}
                 </span>
               </div>
-              <button onClick={closeCart} className="text-ivory-dim hover:text-gold-400 transition">
+              <button ref={closeRef} onClick={closeCart} aria-label="Close bag" className="text-ivory-dim hover:text-gold-400 transition">
                 <X size={18} />
               </button>
             </div>
@@ -396,7 +406,7 @@ export default function CartDrawer() {
                         return (
                           <li key={item.variantId} className="flex gap-4">
                           <div className="relative h-24 w-20 flex-shrink-0 overflow-hidden rounded-sm bg-wine-800">
-                            <Image src={item.image} alt={item.title} fill sizes="80px" className="object-cover" />
+                            <Image src={item.image || PRODUCT_IMAGE_FALLBACK} alt={item.title} fill sizes="80px" className="object-cover" />
                           </div>
                           <div className="flex flex-1 flex-col justify-between">
                             <div>
@@ -490,7 +500,7 @@ export default function CartDrawer() {
                                 onClick={() => handleRecommendationClick(recommendation)}
                                 className="relative h-20 w-16 flex-shrink-0 overflow-hidden bg-wine-800"
                               >
-                                <Image src={product.images[0]} alt={product.title} fill sizes="64px" className="object-cover" />
+                                <Image src={productImage(product)} alt={product.title} fill sizes="64px" className="object-cover" />
                               </Link>
                               <div className="min-w-0 flex-1">
                                 <Link
@@ -541,7 +551,7 @@ export default function CartDrawer() {
                 {giftCard && (
                   <div className="flex items-center justify-between border border-gold-600/20 bg-wine-950/40 px-3 py-2">
                     <div className="flex items-center gap-2">
-                      <Check size={12} className="text-green-400" />
+                      <Check size={12} className="text-green-700" />
                       <span className="text-sm text-ivory-muted">
                         Gift card <span className="font-mono text-ivory">••••{giftCard.lastCharacters}</span>
                         <span className="block text-xs text-ivory-dim">

@@ -108,28 +108,39 @@ export default function HeroCarousel() {
         </div>
       </div>
 
-      {/* Prev / Next */}
+      {/* Prev / Next: kept below the copy so they never cover the headline */}
+      <div className="absolute bottom-5 right-5 flex gap-2 sm:right-8">
       <button
+        type="button"
         onClick={prev}
-        className="absolute left-5 top-1/2 -translate-y-1/2 border border-gold-600/30 p-2.5 text-gold-400/70 backdrop-blur-sm transition hover:border-gold-400 hover:text-gold-400"
+        aria-label="Previous slide"
+        className="border border-gold-600/30 p-2.5 text-gold-400/70 backdrop-blur-sm transition hover:border-gold-400 hover:text-gold-400"
       >
         <ChevronLeft size={18} />
       </button>
       <button
+        type="button"
         onClick={next}
-        className="absolute right-5 top-1/2 -translate-y-1/2 border border-gold-600/30 p-2.5 text-gold-400/70 backdrop-blur-sm transition hover:border-gold-400 hover:text-gold-400"
+        aria-label="Next slide"
+        className="border border-gold-600/30 p-2.5 text-gold-400/70 backdrop-blur-sm transition hover:border-gold-400 hover:text-gold-400"
       >
         <ChevronRight size={18} />
       </button>
+      </div>
 
       {/* Dots */}
-      <div className="absolute bottom-8 left-1/2 flex -translate-x-1/2 gap-2">
+      <div className="absolute bottom-7 left-1/2 flex -translate-x-1/2 gap-2">
         {SLIDES.map((_, i) => (
           <button
             key={i}
+            type="button"
             onClick={() => emblaApi?.scrollTo(i)}
-            className={`h-px transition-all ${i === activeIndex ? 'w-8 bg-gold-400' : 'w-4 bg-gold-600/40'}`}
-          />
+            aria-label={`Go to slide ${i + 1}`}
+            aria-current={i === activeIndex}
+            className="flex h-6 items-center"
+          >
+            <span className={`h-px transition-all ${i === activeIndex ? 'w-8 bg-gold-400' : 'w-4 bg-gold-600/40'}`} />
+          </button>
         ))}
       </div>
     </div>

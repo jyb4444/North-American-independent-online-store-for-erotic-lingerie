@@ -5,6 +5,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Search, X } from 'lucide-react';
 import Link from 'next/link';
 import Image from 'next/image';
+import { productImage } from '@/lib/product-display';
 import { useCatalog } from '@/hooks/useCatalog';
 import { useAccessibleDialog } from '@/components/ui/useAccessibleDialog';
 
@@ -94,7 +95,7 @@ export default function SearchModal({ open, onClose }: Props) {
                         <Link key={p.id} href={`/products/${p.handle}`} onClick={onClose}
                           className="group flex gap-3 sm:flex-col">
                           <div className="relative h-16 w-12 flex-shrink-0 overflow-hidden bg-wine-800 sm:h-32 sm:w-full">
-                            <Image src={p.images[0]} alt={p.title} fill sizes="120px" className="object-cover" />
+                            <Image src={productImage(p)} alt={p.title} fill sizes="120px" className="object-cover" />
                           </div>
                           <div className="min-w-0">
                             <p className="truncate text-sm font-medium text-ivory group-hover:text-gold-400 transition">{p.title}</p>
@@ -120,7 +121,7 @@ export default function SearchModal({ open, onClose }: Props) {
                             {category.products.map((p) => (
                               <Link key={p.id} href={`/products/${p.handle}`} onClick={onClose} className="group">
                                 <div className="relative aspect-[3/4] overflow-hidden bg-wine-800">
-                                  <Image src={p.images[0]} alt={p.title} fill sizes="80px" className="object-cover transition-transform duration-300 group-hover:scale-105" />
+                                  <Image src={productImage(p)} alt={p.title} fill sizes="80px" className="object-cover transition-transform duration-300 group-hover:scale-105" />
                                 </div>
                               </Link>
                             ))}

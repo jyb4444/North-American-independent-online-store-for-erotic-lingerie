@@ -5,7 +5,10 @@ import { getCollectionByHandle, getProductsByCollection } from '@/lib/products';
 import JsonLd from '@/components/seo/JsonLd';
 import { absoluteUrl, conciseDescription, publicPageMetadata } from '@/lib/seo';
 
-type Props = { params: Promise<{ handle: string }> };
+type Props = {
+  params: Promise<{ handle: string }>;
+  searchParams: Promise<{ sort?: string | string[] }>;
+};
 
 export const dynamic = 'force-dynamic';
 
@@ -26,8 +29,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   });
 }
 
-export default async function CollectionPage({ params }: Props) {
+export default async function CollectionPage({ params, searchParams }: Props) {
   const { handle } = await params;
+  const { sort } = await searchParams;
   const collection = await getCollectionByHandle(handle);
 
   if (!collection) notFound();
@@ -59,6 +63,8 @@ export default async function CollectionPage({ params }: Props) {
         })),
       }} />}
       <CollectionPageClient
+        key={`${handle}:${sort ?? ''}`}
+        initialSort={typeof sort === 'string' ? sort : undefined}
         handle={handle}
         collection={{ ...collection, productCount: baseProducts.length }}
         baseProducts={baseProducts}

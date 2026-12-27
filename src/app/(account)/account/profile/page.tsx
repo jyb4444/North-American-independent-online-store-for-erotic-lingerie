@@ -170,7 +170,7 @@ export default function ProfilePage() {
             disabled={profileLoading}
             className={`flex w-full items-center justify-center gap-2 border py-3 text-xs font-medium uppercase tracking-[0.2em] transition ${
               profileSuccess
-                ? 'border-green-600/50 text-green-400'
+                ? 'border-green-600/50 text-green-700'
                 : 'border-gold-400 text-gold-400 hover:bg-gold-400 hover:text-wine-950'
             } disabled:opacity-50`}
           >
@@ -221,7 +221,7 @@ export default function ProfilePage() {
             disabled={pwLoading}
             className={`flex w-full items-center justify-center gap-2 border py-3 text-xs font-medium uppercase tracking-[0.2em] transition ${
               pwSuccess
-                ? 'border-green-600/50 text-green-400'
+                ? 'border-green-600/50 text-green-700'
                 : 'border-gold-400 text-gold-400 hover:bg-gold-400 hover:text-wine-950'
             } disabled:opacity-50`}
           >
@@ -237,7 +237,7 @@ export default function ProfilePage() {
       <section className="mt-8 border border-crimson-400/30 bg-wine-900 p-6">
         <h2 className="font-serif text-lg">Delete account</h2>
         <p className="mt-2 text-sm text-ivory-dim">Submit a request to remove your account and personal profile. We review open orders, returns, and legally required transaction records before deletion. This button does not immediately erase your account.</p>
-        {deletionRequested ? <p className="mt-4 text-sm text-green-400">Your deletion request has been submitted.</p> :
+        {deletionRequested ? <p className="mt-4 text-sm text-green-700">Your deletion request has been submitted.</p> :
           <button type="button" onClick={requestDeletion} disabled={deletionBusy} className="mt-4 border border-crimson-400 px-4 py-3 text-xs uppercase tracking-widest text-crimson-400 disabled:opacity-50">{deletionBusy ? 'Submitting…' : 'Request account deletion'}</button>}
         {deletionError && <p className="mt-3 text-sm text-crimson-400">{deletionError}</p>}
       </section>

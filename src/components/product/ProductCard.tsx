@@ -58,7 +58,7 @@ export default function ProductCard({ product, onQuickView }: Props & { onQuickV
         </div>
 
         {/* Size availability chips — appear on hover */}
-        <div className={`absolute bottom-0 left-0 right-0 flex items-center justify-between gap-2 bg-wine-950/80 px-3 py-2 backdrop-blur-sm transition-all duration-300 ${hovered ? 'translate-y-0 opacity-100' : 'translate-y-full opacity-0'}`}>
+        <div className={`absolute bottom-0 left-0 right-0 flex flex-wrap items-center justify-between gap-2 bg-wine-950/80 px-3 py-2 backdrop-blur-sm transition-all duration-300 ${hovered ? 'translate-y-0 opacity-100' : 'translate-y-full opacity-0'}`}>
           <div className="flex flex-wrap gap-1">
             {uniqueSizes.map((size) => {
               const inStock = hasSizeStock(size);

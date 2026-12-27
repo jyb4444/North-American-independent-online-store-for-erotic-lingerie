@@ -194,7 +194,7 @@ export async function getReturnRequestForUser(returnRequestId: string, userId: s
 }
 
 /** Signs return photos for display. Only paths inside `userId`'s own folder are signed. */
-export async function getSignedReturnMediaUrls(paths: string[], userId: string): Promise<SignedReturnMedia[]> {
+export async function getSignedReturnMediaUrls(paths: string[], userId: string, expiresInSeconds = 60 * 30): Promise<SignedReturnMedia[]> {
   paths = paths.filter((path) => path.startsWith(`${userId}/`) && !path.includes('..'));
   if (paths.length === 0) return [];
 
@@ -203,7 +203,7 @@ export async function getSignedReturnMediaUrls(paths: string[], userId: string):
     paths.map(async (path) => {
       const { data, error } = await supabase.storage
         .from('returns')
-        .createSignedUrl(path, 60 * 30);
+        .createSignedUrl(path, expiresInSeconds);
 
       if (error || !data?.signedUrl) return null;
       return { path, signedUrl: data.signedUrl };
@@ -376,7 +376,8 @@ async function sendReturnNotifications(request: ReturnRequestWithDetails, userId
   const orderNumber = request.orders?.shopify_order_number;
   if (!customerEmail || !orderNumber) return;
 
-  const signedPhotos = await getSignedReturnMediaUrls(request.media_urls, userId);
+  // The merchant opens these from an email, often hours later or after a queued retry.
+  const signedPhotos = await getSignedReturnMediaUrls(request.media_urls, userId, 7 * 24 * 60 * 60);
   const messages = [
     {
       eventType: 'return_request_customer_confirmation',

@@ -45,10 +45,14 @@ async function deliverJob(job: Job) {
 async function queueAvailableRestock() {
   if (process.env.RESTOCK_ALERTS_ENABLED !== 'true') return;
   const db = createAdminClient();
-  const { data } = await db.from('restock_alerts').select('*').eq('notified', false).lte('next_attempt_at', new Date().toISOString()).limit(50);
+  const { data } = await db.from('restock_alerts').select('*').eq('notified', false).lte('next_attempt_at', new Date().toISOString()).order('next_attempt_at').limit(1000);
+  // Alerts for the same product share one lookup, so sold-out items cannot crowd out the rest.
+  const products = new Map<string, ReturnType<typeof getProductByHandle>>();
   for (const alert of data ?? []) {
     try {
-      const product = await getProductByHandle(alert.product_handle);
+      const lookup = products.get(alert.product_handle) ?? getProductByHandle(alert.product_handle);
+      products.set(alert.product_handle, lookup);
+      const product = await lookup;
       const available = product?.variants.some((v) => v.size === alert.size && v.color === alert.color && v.stock > 0);
       if (!product || !available) continue;
       const { error } = await db.from('notification_jobs' as never).upsert({

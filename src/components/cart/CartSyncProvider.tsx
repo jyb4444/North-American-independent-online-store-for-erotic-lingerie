@@ -11,7 +11,8 @@ export default function CartSyncProvider() {
   const userIdRef = useRef<string | null>(null);
   const emailRef = useRef<string | null>(null);
   const syncTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const hasRestoredRef = useRef(false);
+  const restoredForRef = useRef<string | null>(null);
+  const restoringRef = useRef<{ userId: string; promise: Promise<boolean> } | null>(null);
   const completedCheckoutRef = useRef(false);
 
   function enterCartScope(nextOwner: string | 'guest', preserveGuestCart: boolean) {
@@ -20,36 +21,38 @@ export default function CartSyncProvider() {
     state.setCartOwner(nextOwner, mayPreserve);
   }
 
-  async function restoreCartFromSupabase(userId: string) {
-    if (hasRestoredRef.current) return;
-    hasRestoredRef.current = true;
+  /**
+   * Merges the saved bag into this device's bag. Resolves to true once the saved bag is known,
+   * and only then may this device overwrite or delete it. Concurrent calls share one request.
+   */
+  function restoreCartFromSupabase(userId: string): Promise<boolean> {
+    if (restoredForRef.current === userId) return Promise.resolve(true);
+    if (restoringRef.current?.userId === userId) return restoringRef.current.promise;
 
-    const supabase = createClient();
-    const { data } = await supabase
-      .from('cart_snapshots')
-      .select('items')
-      .eq('user_id', userId)
-      .maybeSingle(); // most users have no saved cart yet
+    const promise = (async () => {
+      const { data, error } = await createClient()
+        .from('cart_snapshots')
+        .select('items')
+        .eq('user_id', userId)
+        .maybeSingle(); // most users have no saved cart yet
 
-    if (!data?.items || completedCheckoutRef.current) return;
+      // Signed out or switched account while loading: this bag belongs to someone else now.
+      if (error || userIdRef.current !== userId) return false;
+      restoredForRef.current = userId;
 
-    const savedItems = data.items as CartItem[];
-    if (!Array.isArray(savedItems) || savedItems.length === 0) return;
+      const savedItems = data?.items as CartItem[] | undefined;
+      if (completedCheckoutRef.current || !Array.isArray(savedItems) || savedItems.length === 0) return true;
 
-    const currentItems = useCartStore.getState().items;
-
-    if (currentItems.length === 0) {
-      // No local cart — restore from Supabase directly
-      setItems(savedItems);
-    } else {
-      // Merge: local items take priority for quantity; add any saved items not already in local cart
-      const merged = [...currentItems];
-      for (const saved of savedItems) {
-        const exists = merged.find((i) => i.variantId === saved.variantId);
-        if (!exists) merged.push(saved);
-      }
-      setItems(merged);
-    }
+      // Local items take priority for quantity; add any saved items not already in the bag.
+      const currentItems = useCartStore.getState().items;
+      const missing = savedItems.filter((saved) => !currentItems.some((item) => item.variantId === saved.variantId));
+      if (missing.length > 0) setItems([...currentItems, ...missing]);
+      return true;
+    })().catch(() => false).finally(() => {
+      if (restoringRef.current?.promise === promise) restoringRef.current = null;
+    });
+    restoringRef.current = { userId, promise };
+    return promise;
   }
 
   useEffect(() => {
@@ -61,7 +64,7 @@ export default function CartSyncProvider() {
         enterCartScope(user.id, true);
         userIdRef.current = user.id;
         emailRef.current = user.email ?? null;
-        restoreCartFromSupabase(user.id);
+        void restoreCartFromSupabase(user.id);
       } else {
         enterCartScope('guest', false);
       }
@@ -76,15 +79,17 @@ export default function CartSyncProvider() {
       // Restore cart when a user logs in (not already restored for this user)
       if (event === 'SIGNED_IN' && session?.user && session.user.id !== prevUserId) {
         enterCartScope(session.user.id, prevUserId === null);
-        hasRestoredRef.current = false;
-        restoreCartFromSupabase(session.user.id);
+        restoredForRef.current = null;
+        void restoreCartFromSupabase(session.user.id);
       }
 
       // On sign out, forget the bag on this device so the next person using it cannot see it.
       // The signed-in user's copy stays in cart_snapshots and is restored at their next sign-in
       // (the sync effect skips writes while nobody is signed in).
       if (event === 'SIGNED_OUT') {
-        hasRestoredRef.current = false;
+        restoredForRef.current = null;
+        restoringRef.current = null;
+        completedCheckoutRef.current = false;
         useCartStore.getState().setCartOwner('guest');
       }
     });
@@ -117,9 +122,9 @@ export default function CartSyncProvider() {
         if (cancelled) return;
         if (status?.completed) {
           completedCheckoutRef.current = true;
-          useCartStore.getState().clearCart();
+          useCartStore.getState().completeCheckout();
           const userId = userIdRef.current;
-          if (userId) {
+          if (userId && useCartStore.getState().items.length === 0) {
             await createClient().from('cart_snapshots').delete().eq('user_id', userId);
           }
           return;
@@ -151,6 +156,10 @@ export default function CartSyncProvider() {
       const email = emailRef.current;
       if (!userId || !email) return;
 
+      // Never write before the saved bag was read: a failed or slow restore would erase it.
+      if (!await restoreCartFromSupabase(userId) || userIdRef.current !== userId) return;
+      const items = useCartStore.getState().items;
+
       const supabase = createClient();
 
       if (items.length === 0) {
@@ -175,6 +184,7 @@ export default function CartSyncProvider() {
     return () => {
       if (syncTimerRef.current) clearTimeout(syncTimerRef.current);
     };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [items]);
 
   return null;

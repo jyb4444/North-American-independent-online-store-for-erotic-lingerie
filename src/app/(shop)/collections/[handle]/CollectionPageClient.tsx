@@ -13,6 +13,8 @@ type Props = {
   handle: string;
   collection: Collection;
   baseProducts: Product[];
+  /** `?sort=` from the URL; unknown values fall back to Featured. */
+  initialSort?: string;
 };
 
 const SORT_OPTIONS: { value: SortKey; label: string }[] = [
@@ -22,9 +24,11 @@ const SORT_OPTIONS: { value: SortKey; label: string }[] = [
   { value: 'price-desc', label: 'Price: High to Low' },
 ];
 
-export default function CollectionPageClient({ handle, collection, baseProducts }: Props) {
+export default function CollectionPageClient({ handle, collection, baseProducts, initialSort }: Props) {
   const { savePosition } = useScrollRestore(`collection-${handle}`);
-  const [sort, setSort] = useState<SortKey>('default');
+  const [sort, setSort] = useState<SortKey>(
+    () => SORT_OPTIONS.find((option) => option.value === initialSort)?.value ?? 'default',
+  );
   const [sortOpen, setSortOpen] = useState(false);
   const sortMenuRef = useRef<HTMLDivElement>(null);
   const [quickViewProduct, setQuickViewProduct] = useState<Product | null>(null);

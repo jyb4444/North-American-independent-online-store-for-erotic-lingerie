@@ -260,7 +260,7 @@ export default function QuickViewModal({ product, onClose }: Props) {
               disabled={!selectedVariant}
               className={`flex items-center justify-center gap-2 py-3.5 text-sm font-medium uppercase tracking-[0.1em] transition ${
                 added
-                  ? 'border border-green-600/50 bg-green-900/30 text-green-400'
+                  ? 'border border-green-600/50 bg-green-50 text-green-700'
                   : selectedVariant
                   ? 'border border-gold-400 text-gold-400 hover:bg-gold-400 hover:text-wine-950'
                   : 'cursor-not-allowed border border-wine-700 text-wine-600'

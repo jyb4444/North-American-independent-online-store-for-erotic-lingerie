@@ -38,7 +38,8 @@ export default async function proxy(request: NextRequest) {
   if (isProtected && !user) {
     const loginUrl = request.nextUrl.clone();
     loginUrl.pathname = '/login';
-    loginUrl.searchParams.set('redirectTo', request.nextUrl.pathname);
+    loginUrl.search = '';
+    loginUrl.searchParams.set('redirectTo', request.nextUrl.pathname + request.nextUrl.search);
     return NextResponse.redirect(loginUrl);
   }
 
